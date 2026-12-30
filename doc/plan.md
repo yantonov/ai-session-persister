@@ -37,6 +37,8 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
+- **One commit per step**, made when the checks above pass. The message is a one-line topic,
+  a blank line, and a short paragraph with the details. It has no attribution trailers.
 - **Unit tests** sit next to the code and cover its logic. They use an in-memory or
   temporary database, never the user's.
 - **Command tests** in `tests/` run the built binary and check stdout, stderr and the exit
@@ -70,7 +72,8 @@ Dependencies: `clap`, `serde`, `serde_json`, `toml`, `rusqlite` with bundled SQL
 ### 1. Empty app
 
 Build: the `ai-session-persister` crate with a `main` that does nothing, and a
-`.gitignore` for `target/`.
+`.gitignore` for `target/`. `Cargo.toml` has `license = "Apache-2.0"` and
+`authors = ["Yury Antonov"]`.
 
 Tests: one command test that runs the binary and expects exit code 0.
 

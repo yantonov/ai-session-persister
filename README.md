@@ -13,6 +13,7 @@ documentation, and prompt assets.
   - [Outputs](#outputs)
 - [Documentation](#documentation)
 - [Status](#status)
+- [License](#license)
 
 ## Why
 
@@ -113,3 +114,7 @@ Exact report formats are not fixed yet.
 
 Early. The storage research and the capture design are documented. No code is written yet;
 the order of work is in the [plan](doc/plan.md).
+
+## License
+
+Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
