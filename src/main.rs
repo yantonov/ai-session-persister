@@ -1,11 +1,13 @@
 mod cli;
 mod config;
+mod store;
 
 use std::process::ExitCode;
 
 use clap::Parser;
 
 use cli::Cli;
+use store::Store;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -28,6 +30,6 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: Cli) -> Result<()> {
-    config::database(cli.db, &config::home()?)?;
+    Store::open(&config::database(cli.db, &config::home()?)?)?;
     Err("not implemented".into())
 }
