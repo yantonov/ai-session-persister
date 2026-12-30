@@ -1,7 +1,7 @@
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use rusqlite::{Connection, TransactionBehavior, params};
+use rusqlite::{Connection, ErrorCode, TransactionBehavior, params};
 
 use crate::Result;
 use crate::cli::Provider;
@@ -28,10 +28,9 @@ impl Store {
         }
         create_private_file(path)?;
         let connection = Connection::open(path)?;
-        // The timeout comes first so that the switch to WAL also waits for other processes.
         connection.busy_timeout(timeout)?;
         connection.pragma_update(None, "foreign_keys", true)?;
-        connection.pragma_update(None, "journal_mode", "WAL")?;
+        use_wal(&connection, timeout)?;
         let mut store = Store { connection };
         store.create_schema()?;
         Ok(store)
@@ -144,6 +143,23 @@ fn insert_events(connection: &Connection, session_id: i64, session: &Session) ->
         ])?;
     }
     Ok(())
+}
+
+/// SQLite does not apply the busy timeout to this switch, which matters when several
+/// processes open a new database together.
+fn use_wal(connection: &Connection, timeout: Duration) -> Result<()> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        match connection.pragma_update(None, "journal_mode", "WAL") {
+            Err(error)
+                if error.sqlite_error_code() == Some(ErrorCode::DatabaseBusy)
+                    && Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            result => return Ok(result?),
+        }
+    }
 }
 
 fn schema_version(connection: &Connection) -> Result<i64> {

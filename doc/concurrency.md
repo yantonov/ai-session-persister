@@ -14,7 +14,8 @@ PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
 ```
 
-`busy_timeout` comes first so that the switch to WAL also waits for other processes. WAL
+SQLite does not apply `busy_timeout` to the switch to WAL, so that statement is retried for
+the same 10 seconds. It matters when several hooks open a new database together. WAL
 lets `list`, `show` and analysis queries read while a hook writes.
 
 The database must be on a local disk. SQLite WAL mode does not work on network
