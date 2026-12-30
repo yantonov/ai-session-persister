@@ -3,6 +3,7 @@ pub mod hook_config;
 pub mod ingest;
 pub mod list;
 pub mod show;
+pub mod stats;
 
 use std::io::Write;
 use std::path::Path;
