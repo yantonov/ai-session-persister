@@ -12,15 +12,15 @@ const PI_EXTENSION: &str = include_str!("pi_extension.ts");
 /// `database` is the value of `--db`. Without it, the hook finds the database by itself.
 pub fn run(provider: Provider, database: Option<&Path>, out: &mut dyn Write) -> Result<()> {
     let database = database.map(absolute).transpose()?;
-    let text = match provider {
+    let (steps, snippet) = match provider {
         Provider::Claude => claude(database.as_deref())?,
         Provider::Codex => codex(database.as_deref())?,
         Provider::Pi => pi(database.as_deref())?,
     };
     Ok(writeln!(
         out,
-        "{text}\n\n{BINARY} must be on the PATH of the harness. If it is not, write its absolute \
-         path instead."
+        "{steps}\n{BINARY} must be on the PATH of the harness. If it is not, write its absolute path \
+         instead.\n\n{snippet}"
     )?)
 }
 
@@ -43,7 +43,7 @@ fn arguments(provider: Provider, database: Option<&str>) -> Vec<String> {
     arguments.into_iter().map(str::to_owned).collect()
 }
 
-fn claude(database: Option<&str>) -> Result<String> {
+fn claude(database: Option<&str>) -> Result<(&'static str, String)> {
     let hooks = hooks(&["Stop", "SubagentStop", "SessionEnd"], |_| {
         json!({
             "type": "command",
@@ -52,14 +52,13 @@ fn claude(database: Option<&str>) -> Result<String> {
             "timeout": 30,
         })
     });
-    Ok(format!(
-        "Merge into ~/.claude/settings.json. Append to existing hook lists, do not replace them.\
-         \n\n{}",
-        serde_json::to_string_pretty(&hooks)?
+    Ok((
+        "Merge into ~/.claude/settings.json. Append to existing hook lists, do not replace them.",
+        serde_json::to_string_pretty(&hooks)?,
     ))
 }
 
-fn codex(database: Option<&str>) -> Result<String> {
+fn codex(database: Option<&str>) -> Result<(&'static str, String)> {
     let mut command = vec![BINARY.to_owned()];
     for argument in arguments(Provider::Codex, database) {
         command.push(quoted(&argument)?);
@@ -69,22 +68,22 @@ fn codex(database: Option<&str>) -> Result<String> {
         let timeout = if event == "SessionEnd" { 3 } else { 30 };
         json!({"type": "command", "command": command.join(" "), "timeout": timeout})
     });
-    Ok(format!(
+    Ok((
         "Merge into ~/.codex/hooks.json. Append to existing hook lists, do not replace them.\n\
-         Then run /hooks in Codex and trust the new hooks; they do not run before that.\n\n{}",
-        serde_json::to_string_pretty(&hooks)?
+         Then run /hooks in Codex and trust the new hooks; they do not run before that.",
+        serde_json::to_string_pretty(&hooks)?,
     ))
 }
 
-fn pi(database: Option<&str>) -> Result<String> {
+fn pi(database: Option<&str>) -> Result<(&'static str, String)> {
     let arguments = serde_json::to_string(&arguments(Provider::Pi, database))?;
-    Ok(format!(
-        "Save as ~/.pi/agent/extensions/{BINARY}.ts, then run /reload in Pi. It is a separate \
-         file,\nso existing extensions stay as they are.\n\n{}",
-        PI_EXTENSION
-            .replace("\r\n", "\n")
-            .replace("\"ARGUMENTS\"", &arguments)
-            .trim_end()
+    let extension = PI_EXTENSION
+        .replace("\r\n", "\n")
+        .replace("\"ARGUMENTS\"", &arguments);
+    Ok((
+        "Save the code below as ~/.pi/agent/extensions/ai-session-persister.ts, then run /reload \
+         in Pi.",
+        extension.trim_end().to_owned(),
     ))
 }
 
@@ -126,7 +125,7 @@ mod tests {
     }
 
     fn handlers(output: &str) -> Vec<(String, Value)> {
-        let json = &output[output.find('{').unwrap()..=output.rfind('}').unwrap()];
+        let (_, json) = output.split_once("\n\n").unwrap();
         let value: Value = serde_json::from_str(json).unwrap();
         value["hooks"]
             .as_object()
