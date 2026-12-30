@@ -108,7 +108,8 @@ ai-session-persister archive export --older-than 6m --output old-sessions.sqlite
 ai-session-persister --db old-sessions.sqlite3 list
 ```
 
-Export deletes nothing. It fails if the output file exists.
+Export deletes nothing. It fails if the output file exists, and creates no file when no
+session is old enough.
 
 ### `archive delete`
 
@@ -183,7 +184,7 @@ How parallel hooks share the database is in [`concurrency.md`](concurrency.md).
 
 ## Hook configuration per harness
 
-`hook-config` prints the target file, the snippet, and any manual step. It never reads or
+`hook-config` prints the target file and any manual step, then an empty line and the snippet. It never reads or
 writes harness files.
 
 In the examples below, `<path-prefix-if-binary-is-not-in-path>` is empty when the binary is on

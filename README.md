@@ -77,6 +77,17 @@ ai-session-persister archive delete --older-than <age>  # asks for confirmation
 harness configuration. The database is `~/.ai-session-persister/sessions.sqlite3` unless
 `~/.ai-session-persister/config.toml` or `--db` says otherwise.
 
+To set it up, build it, import what exists, and configure each harness from the output of
+`hook-config`:
+
+```
+cargo install --path .
+ai-session-persister ingest --provider claude "$HOME/.claude/projects"
+ai-session-persister ingest --provider codex "$HOME/.codex/sessions"
+ai-session-persister ingest --provider pi "$HOME/.pi/agent/sessions"
+ai-session-persister hook-config --provider claude
+```
+
 ### Inputs
 
 | Harness | Default location |
@@ -112,8 +123,9 @@ Exact report formats are not fixed yet.
 
 ## Status
 
-Early. The storage research and the capture design are documented. No code is written yet;
-the order of work is in the [plan](doc/plan.md).
+The capture tool works: all commands are built and tested. Capture through hooks was checked
+in real Claude Code and Pi sessions on Windows. The same check in Codex is still to be done.
+Reports are not designed yet.
 
 ## License
 

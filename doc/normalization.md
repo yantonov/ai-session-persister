@@ -22,6 +22,16 @@ Common rules:
 | usage | `message.usage`, once per `message.id` | `token_count.info.last_token_usage` | `message.usage` |
 | tool result | `tool_result` block | `*_output` payload | whole message with role `toolResult`; `toolCallId` and `isError` are on the message |
 
+Details of the events:
+
+- Reasoning is only in the records. It has no event.
+- A `message` event without text carries the token usage of a response. Claude Code and Pi
+  need it for responses without text. Codex reports usage in separate `token_count` records,
+  so each new count is such an event.
+- Checkpoints come from `isCompactSummary` messages in Claude Code, `compacted` records in
+  Codex, and `compaction` and `branch_summary` entries in Pi.
+- The Claude Code model name `<synthetic>` marks messages that no model wrote. It is ignored.
+
 ## Titles
 
 The first source that has a title wins:
@@ -34,7 +44,8 @@ The first source that has a title wins:
    - Pi: the last `session_info.name`.
 2. The first line of the first user message, cut to 80 characters. For Codex it comes from
    the first `event_msg` / `item_completed` record whose item is a `UserMessage`, because
-   messages with role `user` can hold context that Codex injected.
+   messages with role `user` can hold context that Codex injected. In Claude Code, messages
+   with `isMeta` and compaction summaries are skipped.
 3. Otherwise the title is empty.
 
 Every capture sets the title again, so a title that is written after the first capture is
@@ -47,6 +58,11 @@ Subagents and forks are separate sessions, each stored in full as its transcript
 
 Pi stores the parent as a file path. The id is looked up in `sessions.source_path` first,
 then read from the header of that file. If neither works, `parent_external_id` is empty.
+
+## Known limitation
+
+A session is identified by provider and session id. Pi accepts custom ids, so two Pi sessions
+in different projects can have the same one. The one captured last replaces the other.
 
 ## Traps
 
