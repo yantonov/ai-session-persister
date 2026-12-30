@@ -49,6 +49,10 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
             let payload = std::io::read_to_string(std::io::stdin())?;
             commands::hook::run(open, provider, &payload, &config::home()?, out)
         }
+        Command::Config(Config::Current) => {
+            let config = config::current(cli.db, &config::home()?)?;
+            Ok(write!(out, "{config}")?)
+        }
         Command::Config(Config::Hook { provider }) => {
             commands::hook_config::run(provider, cli.db.as_deref(), out)
         }

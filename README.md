@@ -65,6 +65,7 @@ happen, without a daemon. Existing transcripts can be imported.
 ```
 ai-session-persister hook --provider <name>              # called by the harness
 ai-session-persister ingest --provider <name> <path>...  # import existing transcripts
+ai-session-persister config current                      # print the current config.toml
 ai-session-persister config hook --provider <name>       # print the hook configuration
 ai-session-persister list [--provider <name>] [--limit <n>]  # newest first
 ai-session-persister show --session-id <id>             # print one session
@@ -74,8 +75,8 @@ ai-session-persister archive export --older-than <age> --output <file>
 ai-session-persister archive delete --older-than <age>  # asks for confirmation
 ```
 
-`<name>` is `claude`, `codex` or `pi`. `config hook` only prints to stdout; it never edits
-harness configuration. The database is `~/.ai-session-persister/sessions.sqlite3` unless
+`<name>` is `claude`, `codex` or `pi`. `config` only prints to stdout; it never edits
+configuration files. The database is `~/.ai-session-persister/sessions.sqlite3` unless
 `~/.ai-session-persister/config.toml` or `--db` says otherwise.
 
 To set it up, build it, import what exists, and configure each harness from the output of

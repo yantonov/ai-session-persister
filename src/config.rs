@@ -1,13 +1,13 @@
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::Result;
 
 const DIRECTORY: &str = ".ai-session-persister";
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Config {
     db: Option<PathBuf>,
@@ -25,6 +25,12 @@ pub fn database(from_command_line: Option<PathBuf>, home: &Path) -> Result<PathB
     let directory = home.join(DIRECTORY);
     let from_file = read_config(&directory.join("config.toml"))?;
     Ok(from_file.unwrap_or_else(|| directory.join("sessions.sqlite3")))
+}
+
+/// The content of a config file that selects the database in use.
+pub fn current(from_command_line: Option<PathBuf>, home: &Path) -> Result<String> {
+    let db = std::path::absolute(database(from_command_line, home)?)?;
+    Ok(toml::to_string(&Config { db: Some(db) })?)
 }
 
 fn read_config(path: &Path) -> Result<Option<PathBuf>> {
@@ -98,6 +104,28 @@ mod tests {
             database(Some("from-cli".into()), home.path()).unwrap(),
             PathBuf::from("from-cli")
         );
+    }
+
+    #[test]
+    fn current_config_selects_the_same_database_when_saved() {
+        let default = tempfile::tempdir().unwrap();
+        let configured = home_with_config(&config_with_db(&absolute("from-config")));
+        for (from_command_line, home) in [
+            (None, &default),
+            (None, &configured),
+            (Some(absolute("from-cli")), &configured),
+        ] {
+            let expected = database(from_command_line.clone(), home.path()).unwrap();
+            let saved = home_with_config(&current(from_command_line, home.path()).unwrap());
+            assert_eq!(database(None, saved.path()).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn current_config_makes_a_relative_path_absolute() {
+        let home = tempfile::tempdir().unwrap();
+        let saved = home_with_config(&current(Some("from-cli".into()), home.path()).unwrap());
+        assert_eq!(database(None, saved.path()).unwrap(), absolute("from-cli"));
     }
 
     #[test]

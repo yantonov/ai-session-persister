@@ -7,6 +7,7 @@ ai-session-persister [--db <path>] <command>
 
   hook --provider <name>                  read a hook payload on stdin, store the session
   ingest --provider <name> <path>...      import files, or directories recursively
+  config current                          print the current config.toml to stdout
   config hook --provider <name>           print the hook configuration to stdout
   list [--provider <name>] [--limit <n>]  list stored sessions, newest first; all providers by default
   show --session-id <id> [--provider <name>] [--json]
@@ -151,6 +152,10 @@ db = "<path-to>/sessions.sqlite3"
 The file is optional and `db` is its only key. The path must be absolute, because hooks
 run in the working directory of whichever session triggered them. A malformed file is an
 error: falling back silently would split the data over two databases.
+
+`config current` prints the location in use as the content of a `config.toml`. When the file
+does not exist or does not set `db`, that is the default location; `--db` overrides both. It
+creates neither the file nor the database, and does not repeat comments from an existing file.
 
 The home directory layout is the same on every platform and matches `~/.claude`,
 `~/.codex` and `~/.pi`.

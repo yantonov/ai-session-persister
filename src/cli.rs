@@ -60,6 +60,8 @@ pub enum Command {
 
 #[derive(Debug, Subcommand)]
 pub enum Config {
+    /// Print the current config.toml, or the default one if the file does not exist
+    Current,
     /// Print the hook configuration of a harness
     Hook {
         #[arg(long)]
@@ -143,6 +145,7 @@ mod tests {
             "hook --provider claude",
             "--db x.sqlite3 hook --provider codex",
             "ingest --provider pi a.jsonl dir",
+            "config current",
             "config hook --provider pi",
             "list",
             "list --provider codex --limit 10",
