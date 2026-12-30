@@ -7,3 +7,7 @@ authors = ["Yury Antonov"]
 license = "Apache-2.0"
 
 [dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

@@ -1,9 +1,36 @@
-use std::process::Command;
+mod common;
+
+use common::App;
 
 #[test]
-fn runs() {
-    let status = Command::new(env!("CARGO_BIN_EXE_ai-session-persister"))
-        .status()
-        .unwrap();
-    assert!(status.success());
+fn argument_errors_exit_with_1() {
+    let app = App::new();
+    for args in [
+        &[][..],
+        &["hook"],
+        &["hook", "--provider", "cursor"],
+        &["unknown"],
+    ] {
+        let output = app.run(args);
+        assert_eq!(output.code, 1, "{args:?}");
+        assert_eq!(output.stdout, "", "{args:?}");
+        assert_ne!(output.stderr, "", "{args:?}");
+    }
+}
+
+#[test]
+fn help_and_version_exit_with_0() {
+    let app = App::new();
+    for args in [&["--help"][..], &["--version"], &["archive", "--help"]] {
+        let output = app.run(args);
+        assert_eq!(output.code, 0, "{args:?}");
+        assert_ne!(output.stdout, "", "{args:?}");
+    }
+}
+
+#[test]
+fn unfinished_commands_say_so() {
+    let output = App::new().run(&["archive", "delete", "--older-than", "1y"]);
+    assert_eq!(output.code, 1);
+    assert_eq!(output.stderr, "error: not implemented\n");
 }
