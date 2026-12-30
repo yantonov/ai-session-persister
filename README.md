@@ -76,7 +76,8 @@ ai-session-persister archive delete --older-than <age>  # asks for confirmation
 ai-session-persister version                            # version and commit of the binary
 ```
 
-`<name>` is `claude`, `codex` or `pi`. `config` only prints to stdout; it never edits
+`<name>` is `claude`, `codex` or `pi`, in any case, or a unique short form such as `cl`.
+`config` only prints to stdout; it never edits
 configuration files. The database is `~/.ai-session-persister/sessions.sqlite3` unless
 `~/.ai-session-persister/config.toml` or `--db` says otherwise.
 

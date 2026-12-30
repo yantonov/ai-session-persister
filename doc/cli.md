@@ -26,6 +26,11 @@ ai-session-persister [--db <path>] <command>
 fragile. In `session list` and `session show` it is an optional filter. `stats` and
 `archive` cover all providers.
 
+A provider can be shortened to any letters that occur in its name in the same order, if they fit
+only one provider: `cl` is `claude`, `cx` is `codex`, `p` is `pi`. Case is ignored. `c` fits both
+`claude` and `codex`, so it is an error that lists them. Use full names in hook configuration
+and scripts: a short form can become ambiguous when a provider is added.
+
 `version`, `--version` and `-V` print the same line, `ai-session-persister <version> (<hash>)`.
 The hash is the full commit hash at build time, or `unknown` for a build without git.
 Uncommitted changes are not marked.

@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::str::FromStr;
 
 use clap::builder::NonEmptyStringValueParser;
 use clap::{Parser, Subcommand, ValueEnum};
@@ -21,11 +22,13 @@ pub struct Cli {
 pub enum Command {
     /// Read a hook payload on stdin and store the session
     Hook {
+        /// claude, codex or pi, or letters that fit only one of them, such as cl
         #[arg(long)]
         provider: Provider,
     },
     /// Import transcript files, or directories recursively
     Ingest {
+        /// claude, codex or pi, or letters that fit only one of them, such as cl
         #[arg(long)]
         provider: Provider,
         #[arg(required = true, value_name = "PATH")]
@@ -53,6 +56,7 @@ pub enum Config {
     Current,
     /// Print the hook configuration of a harness
     Hook {
+        /// claude, codex or pi, or letters that fit only one of them, such as cl
         #[arg(long)]
         provider: Provider,
     },
@@ -62,6 +66,7 @@ pub enum Config {
 pub enum Session {
     /// List stored sessions, newest first
     List {
+        /// claude, codex or pi, or letters that fit only one of them, such as cl
         #[arg(long)]
         provider: Option<Provider>,
         #[arg(long, default_value_t = 50, value_name = "N")]
@@ -72,6 +77,7 @@ pub enum Session {
         /// Full session id, or a unique prefix of it
         #[arg(long, value_name = "ID", value_parser = NonEmptyStringValueParser::new())]
         session_id: String,
+        /// claude, codex or pi, or letters that fit only one of them, such as cl
         #[arg(long)]
         provider: Option<Provider>,
         /// Print everything as JSON, without shortening
@@ -109,7 +115,7 @@ pub enum Archive {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Provider {
     Claude,
     Codex,
@@ -124,6 +130,31 @@ impl Provider {
             Provider::Pi => "pi",
         }
     }
+}
+
+impl FromStr for Provider {
+    type Err = String;
+
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
+        let input = input.to_ascii_lowercase();
+        let matches: Vec<Provider> = [Provider::Claude, Provider::Codex, Provider::Pi]
+            .into_iter()
+            .filter(|provider| is_subsequence(&input, provider.name()))
+            .collect();
+        match matches[..] {
+            [provider] => Ok(provider),
+            [] => Err("expected claude, codex or pi".into()),
+            _ => {
+                let names: Vec<&str> = matches.into_iter().map(Provider::name).collect();
+                Err(format!("ambiguous, matches {}", names.join(", ")))
+            }
+        }
+    }
+}
+
+fn is_subsequence(needle: &str, haystack: &str) -> bool {
+    let mut rest = haystack.chars();
+    needle.chars().all(|wanted| rest.any(|c| c == wanted))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -194,6 +225,59 @@ mod tests {
             "version extra",
         ] {
             assert!(parse(line).is_err(), "{line}");
+        }
+    }
+
+    #[test]
+    fn provider_is_detected_from_a_unique_subsequence_in_any_case() {
+        for (provider, inputs) in [
+            (
+                Provider::Claude,
+                &["claude", "CLAUDE", "cl", "a", "u", "cld", "Cae"][..],
+            ),
+            (
+                Provider::Codex,
+                &["codex", "Codex", "co", "o", "x", "cx", "CDX"],
+            ),
+            (Provider::Pi, &["pi", "PI", "Pi", "p", "I"]),
+        ] {
+            for input in inputs {
+                assert_eq!(input.parse(), Ok(provider), "{input}");
+            }
+        }
+    }
+
+    #[test]
+    fn ambiguous_provider_is_rejected_with_its_candidates() {
+        for (input, candidates) in [
+            ("c", "claude, codex"),
+            ("DE", "claude, codex"),
+            ("cde", "claude, codex"),
+            ("", "claude, codex, pi"),
+        ] {
+            let expected = format!("ambiguous, matches {candidates}");
+            assert_eq!(input.parse::<Provider>(), Err(expected), "{input}");
+        }
+    }
+
+    #[test]
+    fn provider_that_is_no_subsequence_is_rejected() {
+        for input in ["cursor", "lc", "ip", "cc", "claudee", "claude ", "pí"] {
+            let expected = "expected claude, codex or pi".to_string();
+            assert_eq!(input.parse::<Provider>(), Err(expected), "{input}");
+        }
+    }
+
+    #[test]
+    fn every_provider_argument_accepts_a_subsequence() {
+        for line in [
+            "hook --provider CL",
+            "ingest --provider cx a.jsonl",
+            "config hook --provider p",
+            "session list --provider X",
+            "session show --session-id a --provider cld",
+        ] {
+            assert!(parse(line).is_ok(), "{line}");
         }
     }
 
