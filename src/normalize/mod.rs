@@ -1,3 +1,9 @@
+mod claude;
+
+use serde_json::Value;
+
+const TITLE_LENGTH: usize = 80;
+
 /// One transcript in the shape of the database schema.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Session {
@@ -47,5 +53,84 @@ impl Kind {
             Kind::ToolResult => "tool_result",
             Kind::Checkpoint => "checkpoint",
         }
+    }
+}
+
+/// The last line is left out when it has no line break: the harness is still writing it.
+fn complete_lines(transcript: &[u8]) -> Vec<String> {
+    let text = String::from_utf8_lossy(transcript);
+    let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
+    lines.pop();
+    lines
+}
+
+fn string(value: &Value, key: &str) -> Option<String> {
+    value[key].as_str().map(str::to_owned)
+}
+
+/// Message content is either a string or a list of typed blocks.
+fn text_of(content: &Value) -> Option<String> {
+    if let Some(text) = content.as_str() {
+        return Some(text.to_owned());
+    }
+    let texts: Vec<&str> = content
+        .as_array()?
+        .iter()
+        .filter(|block| {
+            matches!(
+                block["type"].as_str(),
+                Some("text" | "input_text" | "output_text")
+            )
+        })
+        .filter_map(|block| block["text"].as_str())
+        .collect();
+    (!texts.is_empty()).then(|| texts.join("\n"))
+}
+
+/// Tool arguments: some harnesses store them as a string, others as an object.
+fn json_text(value: &Value) -> Option<String> {
+    match value {
+        Value::Null => None,
+        Value::String(text) => Some(text.clone()),
+        other => Some(other.to_string()),
+    }
+}
+
+fn title_from(message: &str) -> Option<String> {
+    let line = message
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())?;
+    Some(line.chars().take(TITLE_LENGTH).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn unterminated_last_line_is_skipped() {
+        assert_eq!(complete_lines(b"one\ntwo\nthr"), ["one", "two"]);
+        assert_eq!(complete_lines(b"one\n\ntwo\n"), ["one", "", "two"]);
+        assert!(complete_lines(b"").is_empty());
+    }
+
+    #[test]
+    fn text_of_strings_and_blocks() {
+        assert_eq!(text_of(&json!("plain")).as_deref(), Some("plain"));
+        let blocks = json!([{"type": "text", "text": "a"}, {"type": "image"},
+                            {"type": "output_text", "text": "b"}]);
+        assert_eq!(text_of(&blocks).as_deref(), Some("a\nb"));
+        assert_eq!(text_of(&json!([{"type": "image"}])), None);
+        assert_eq!(text_of(&Value::Null), None);
+    }
+
+    #[test]
+    fn title_is_the_first_line_cut_by_characters() {
+        assert_eq!(title_from("\n  First \nsecond").as_deref(), Some("First"));
+        let long = "é".repeat(100);
+        assert_eq!(title_from(&long).unwrap(), "é".repeat(80));
+        assert_eq!(title_from(" \n"), None);
     }
 }
