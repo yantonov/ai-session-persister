@@ -8,6 +8,7 @@ documentation, and prompt assets.
 
 - [Why](#why)
 - [What it does](#what-it-does)
+  - [Capture](#capture)
   - [Inputs](#inputs)
   - [Outputs](#outputs)
 - [Documentation](#documentation)
@@ -43,14 +44,37 @@ guesses and start being measurements:
   model make the price of a harness change comparable.
 
 The corpus is large and already available: on this machine alone, Claude Code, Pi and
-Codex together hold several hundred sessions and well over 250 MB of transcripts. The
-work is analysis, not collection.
+Codex together hold more than a thousand sessions and over 400 MB of transcripts. It is
+not permanent, though: Claude Code deletes transcripts after about a month, so sessions
+have to be copied out before patterns can be followed over time.
 
 ## What it does
 
-`session-analyzer` reads the local session stores of each harness, normalizes them into
-one record model, and reports on patterns that map back to harness and documentation
+The project has two layers. Capture is a Rust command line tool, `ai-session-persister`,
+that copies the sessions of each harness into one normalized SQLite database. Analysis
+reads that database and reports on patterns that map back to harness and documentation
 changes.
+
+### Capture
+
+Each harness calls the tool from its own lifecycle hooks, so sessions are stored as they
+happen, without a daemon. Existing transcripts can be imported.
+
+```
+ai-session-persister hook --provider <name>              # called by the harness
+ai-session-persister ingest --provider <name> <path>...  # import existing transcripts
+ai-session-persister hook-config --provider <name>       # print the hook configuration
+ai-session-persister list [--provider <name>] [--limit <n>]  # newest first
+ai-session-persister show --session-id <id>             # print one session
+ai-session-persister stats sessions [--per <period>]    # count sessions per period
+ai-session-persister stats db                           # row counts and table sizes
+ai-session-persister archive export --older-than <age> --output <file>
+ai-session-persister archive delete --older-than <age>  # asks for confirmation
+```
+
+`<name>` is `claude`, `codex` or `pi`. `hook-config` only prints to stdout; it never edits
+harness configuration. The database is `~/.ai-session-persister/sessions.sqlite3` unless
+`~/.ai-session-persister/config.toml` or `--db` says otherwise.
 
 ### Inputs
 
@@ -71,18 +95,21 @@ Reports about guidance and harness behavior: rules that are stated but violated,
 repeated failure patterns, first-turn questions that reveal documentation gaps, unused
 configuration, and per-project token and duration profiles.
 
-Exact report formats are not fixed yet. The session formats are documented in
-[`doc/session-default-layout.md`](doc/session-default-layout.md), and the current
-design lives in [`doc/spec.md`](doc/spec.md).
+Exact report formats are not fixed yet.
 
 ## Documentation
 
 - [`doc/session-default-layout.md`](doc/session-default-layout.md) - where each harness
   stores sessions, the on-disk layout, the record shapes, and the differences that
   matter when reading them.
-- [`doc/spec.md`](doc/spec.md) - the project specification. Not written yet.
+- [`doc/index.md`](doc/index.md) - start here: scope, and a list of all documents.
+- [`doc/cli.md`](doc/cli.md) - commands, exit codes and hook configuration.
+- [`doc/schema.md`](doc/schema.md) - the SQLite schema.
+- [`doc/concurrency.md`](doc/concurrency.md) - how parallel hooks share one database.
+- [`doc/normalization.md`](doc/normalization.md) - how each harness maps to the schema.
+- [`doc/plan.md`](doc/plan.md) - implementation steps.
 
 ## Status
 
-Early. The storage research is done and documented. The record model, the normalizers
-and the reports are not built.
+Early. The storage research and the capture design are documented. No code is written yet;
+the order of work is in the [plan](doc/plan.md).

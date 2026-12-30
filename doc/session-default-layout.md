@@ -3,7 +3,8 @@
 All three harnesses store every session on local disk as append-only JSONL. Nothing is
 synced to a server. Paths below are relative to `$HOME`.
 
-Facts in this document were measured on 2026-11-08 on a Windows machine.
+Facts in this document were measured on 2026-11-08 on a Windows machine. Record types and
+subagent storage were checked on 2026-12-30.
 
 ## Claude Code
 
@@ -59,6 +60,22 @@ record has a `type` field (`user`, `assistant`, `system`, and metadata types suc
  "sessionId":"c4edc12a-...","version":"2.1.314"}
 ```
 
+One model response can be written as several `assistant` rows. They share `message.id` and
+repeat the same `message.usage`.
+
+Records seen in versions 2.1.332 to 2.1.358 that matter for normalization:
+
+| `type` | Content |
+|---|---|
+| `ai-title` | Session title in `aiTitle`. Repeated through the file. |
+| `attachment` | Injected context, linked by `uuid`/`parentUuid`. |
+| `api-request-shape` | `shape.system` and `shape.tools`: the system prompt and the tool definitions. |
+| `api-request-blob` | `message` objects sent to the API. Their tool calls and results are also in the transcript. |
+| `cost-state` | Cost, duration and per-model usage totals. |
+
+A subagent file repeats the parent's `sessionId` on its records and identifies itself with
+`agentId`.
+
 ## Pi
 
 ### Location
@@ -101,6 +118,11 @@ without `id` or `parentId`.
 {"type":"session","version":3,"id":"01a1bc0f-...","timestamp":"2026-11-08T16:48:26.256Z",
  "cwd":"C:\\Users\\<username>\\Development\\git\\cli\\session-analyzer"}
 ```
+
+A forked or cloned session also has `parentSession`, the path of the original file.
+
+A tool result is a `message` entry with role `toolResult`. `toolCallId`, `toolName` and
+`isError` are on the message, not on its content blocks.
 
 Entry types: `message`, `model_change`, `thinking_level_change`, `usage`, `compaction`,
 `context_edit`, `branch_summary`, `custom`, `custom_message`, `label`, `session_info`.
@@ -192,15 +214,17 @@ Record counts from one representative 6-turn file: 190 `response_item`, 100
 5. **Subagent transcripts are stored differently.** Claude Code writes them to a
    `subagents/` directory under the parent session. Pi has no subagent files: subagent
    work lands either in the same session tree or in separate top-level sessions. Codex
-   records turns inside one rollout file and marks them with `turn_id`.
+   writes a separate rollout file whose `session_meta` has `parent_thread_id`. In most of
+   those files `session_id` differs from `id`; `id` identifies the thread itself.
 6. **The schemas share nothing.** Claude Code records are flat, linked by
    `uuid`/`parentUuid`. Pi records are a typed tree linked by `id`/`parentId`. Codex
    records are an envelope plus payload, linked by `call_id` and `turn_id` and ordered by
    `ordinal`. A common model needs one normalizer per harness, not a shared parser.
-7. **Only Codex states its own system prompt.** `session_meta.base_instructions.text`
-   holds the base instructions verbatim. Pi stores the prompt as `system` message
-   sections. Claude Code stores no explicit system prompt, so its loaded guidance has to
-   be inferred from attachments and tool context.
+7. **The system prompt is stored in three different places.** Codex holds the base
+   instructions verbatim in `session_meta.base_instructions.text`. Pi stores the prompt as
+   `system` message sections. Recent Claude Code versions store it in
+   `api-request-shape` records; in transcripts without them, loaded guidance has to be
+   inferred from attachments and tool context.
 
 ## Confirmation command
 
