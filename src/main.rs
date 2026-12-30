@@ -47,6 +47,10 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
     let database = config::database(cli.db, &home)?;
     let open = || Store::open(&database);
     match cli.command {
+        Command::Hook { provider } => {
+            let payload = std::io::read_to_string(std::io::stdin())?;
+            commands::hook::run(open, provider, &payload, &home, out)
+        }
         Command::Ingest { provider, paths } => {
             commands::ingest::run(&mut open()?, provider, &paths, &home, out)
         }
