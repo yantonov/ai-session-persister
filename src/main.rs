@@ -1,17 +1,15 @@
-#[allow(dead_code)]
 mod cli;
+mod commands;
 mod config;
-// Used from the first command on.
-#[allow(dead_code)]
 mod normalize;
-#[allow(dead_code)]
 mod store;
 
+use std::io::{BufWriter, ErrorKind, Write};
 use std::process::ExitCode;
 
 use clap::Parser;
 
-use cli::Cli;
+use cli::{Cli, Command};
 use store::Store;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -25,16 +23,33 @@ fn main() -> ExitCode {
             return ExitCode::from(u8::from(error.use_stderr()));
         }
     };
-    match run(cli) {
+    let mut out = BufWriter::new(std::io::stdout().lock());
+    match run(cli, &mut out).and_then(|()| Ok(out.flush()?)) {
         Ok(()) => ExitCode::SUCCESS,
+        Err(error) if is_closed_pipe(&*error) => ExitCode::SUCCESS,
         Err(error) => {
+            let _ = out.flush();
             eprintln!("error: {error}");
             ExitCode::FAILURE
         }
     }
 }
 
-fn run(cli: Cli) -> Result<()> {
-    Store::open(&config::database(cli.db, &config::home()?)?)?;
-    Err("not implemented".into())
+/// The reader stopped early, as in `list | head`.
+fn is_closed_pipe(error: &(dyn std::error::Error + 'static)) -> bool {
+    error
+        .downcast_ref::<std::io::Error>()
+        .is_some_and(|error| error.kind() == ErrorKind::BrokenPipe)
+}
+
+fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
+    let home = config::home()?;
+    let database = config::database(cli.db, &home)?;
+    let open = || Store::open(&database);
+    match cli.command {
+        Command::Ingest { provider, paths } => {
+            commands::ingest::run(&mut open()?, provider, &paths, &home, out)
+        }
+        _ => Err("not implemented".into()),
+    }
 }

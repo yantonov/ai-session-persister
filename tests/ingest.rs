@@ -1,0 +1,68 @@
+mod common;
+
+use common::{App, fixture};
+
+fn rows(app: &App) -> Vec<String> {
+    let database = rusqlite::Connection::open(app.path("test.db")).unwrap();
+    let mut statement = database
+        .prepare(
+            "SELECT concat_ws('|', s.id, s.provider, s.external_id, s.source_path, r.line_no, r.raw,
+                              e.block_no, e.kind, e.text)
+             FROM sessions s JOIN records r ON r.session_id = s.id
+             LEFT JOIN events e ON e.session_id = s.id AND e.line_no = r.line_no
+             ORDER BY s.id, r.line_no, e.block_no",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap()
+}
+
+#[test]
+fn ingesting_twice_leaves_identical_rows() {
+    let app = App::new();
+    let transcript = fixture("claude/session.jsonl");
+    let args = [
+        "--db",
+        "test.db",
+        "ingest",
+        "--provider",
+        "claude",
+        transcript.to_str().unwrap(),
+    ];
+    let output = app.run(&args);
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    assert_eq!(output.stdout, "stored 1 transcripts\n");
+    let first = rows(&app);
+    assert_eq!(first.len(), 6);
+    assert_eq!(app.run(&args).code, 0);
+    assert_eq!(rows(&app), first);
+}
+
+#[test]
+fn a_failing_file_does_not_stop_the_others() {
+    let app = App::new();
+    std::fs::create_dir(app.path("in")).unwrap();
+    std::fs::write(app.path("in/a-broken.jsonl"), "{}\n").unwrap();
+    std::fs::copy(fixture("claude/session.jsonl"), app.path("in/b.jsonl")).unwrap();
+    let output = app.run(&[
+        "--db",
+        "test.db",
+        "ingest",
+        "--provider",
+        "claude",
+        "in",
+        "missing.jsonl",
+    ]);
+    assert_eq!(output.code, 1);
+    assert_eq!(output.stdout, "stored 1 transcripts\n");
+    assert!(
+        output.stderr.contains("a-broken.jsonl"),
+        "{}",
+        output.stderr
+    );
+    assert!(output.stderr.contains("missing.jsonl"), "{}", output.stderr);
+    assert_eq!(rows(&app).len(), 6);
+}

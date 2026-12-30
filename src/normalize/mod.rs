@@ -1,6 +1,12 @@
 mod claude;
 
+use std::path::Path;
+
+use rusqlite::Connection;
 use serde_json::Value;
+
+use crate::Result;
+use crate::cli::Provider;
 
 const TITLE_LENGTH: usize = 80;
 
@@ -53,6 +59,19 @@ impl Kind {
             Kind::ToolResult => "tool_result",
             Kind::Checkpoint => "checkpoint",
         }
+    }
+}
+
+pub fn read(
+    provider: Provider,
+    transcript: &Path,
+    _connection: &Connection,
+    _home: &Path,
+) -> Result<Session> {
+    let content = std::fs::read(transcript)?;
+    match provider {
+        Provider::Claude => claude::parse(&content),
+        Provider::Codex | Provider::Pi => Err("not implemented".into()),
     }
 }
 

@@ -15,6 +15,7 @@ pub struct Cli {
     pub command: Command,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Subcommand)]
 pub enum Command {
     /// Read a hook payload on stdin and store the session
@@ -60,6 +61,7 @@ pub enum Command {
     Archive(Archive),
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Subcommand)]
 pub enum Stats {
     /// Count stored sessions per period and provider
@@ -71,6 +73,7 @@ pub enum Stats {
     Db,
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Subcommand)]
 pub enum Archive {
     /// Copy old sessions to a separate database
