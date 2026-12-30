@@ -50,6 +50,7 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
         Command::Ingest { provider, paths } => {
             commands::ingest::run(&mut open()?, provider, &paths, &home, out)
         }
+        Command::List { provider, limit } => commands::list::run(&open()?, provider, limit, out),
         _ => Err("not implemented".into()),
     }
 }

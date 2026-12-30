@@ -162,6 +162,68 @@ fn create_private_file(path: &Path) -> Result<()> {
 }
 
 #[cfg(test)]
+pub mod testing {
+    use super::*;
+
+    /// A store in a temporary directory.
+    pub struct TestStore {
+        store: Store,
+        _directory: tempfile::TempDir,
+    }
+
+    impl TestStore {
+        pub fn new() -> Self {
+            let directory = tempfile::tempdir().unwrap();
+            let store = Store::open(&directory.path().join("test.db")).unwrap();
+            TestStore {
+                store,
+                _directory: directory,
+            }
+        }
+
+        pub fn add(&mut self, provider: Provider, session: Session) {
+            self.store
+                .capture(provider, "file", |_| Ok(session))
+                .unwrap();
+        }
+    }
+
+    impl std::ops::Deref for TestStore {
+        type Target = Store;
+        fn deref(&self) -> &Store {
+            &self.store
+        }
+    }
+
+    impl std::ops::DerefMut for TestStore {
+        fn deref_mut(&mut self) -> &mut Store {
+            &mut self.store
+        }
+    }
+
+    impl Session {
+        pub fn without_dates(self) -> Session {
+            Session {
+                started_at: None,
+                updated_at: None,
+                ..self
+            }
+        }
+    }
+
+    /// A session with one record, active on one day.
+    pub fn session(id: &str, day: &str) -> Session {
+        Session {
+            external_id: id.into(),
+            started_at: Some(day.into()),
+            updated_at: Some(day.into()),
+            records: vec![format!("record of {id}")],
+            ..Session::default()
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::normalize::{Event, Kind};
