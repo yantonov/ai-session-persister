@@ -29,13 +29,6 @@ fn help_and_version_exit_with_0() {
 }
 
 #[test]
-fn unfinished_commands_say_so() {
-    let output = App::new().run(&["archive", "delete", "--older-than", "1y"]);
-    assert_eq!(output.code, 1);
-    assert_eq!(output.stderr, "error: not implemented\n");
-}
-
-#[test]
 fn malformed_config_file_is_reported() {
     let app = App::new();
     std::fs::create_dir(app.path(".ai-session-persister")).unwrap();

@@ -1,7 +1,7 @@
-use std::io::Write;
+use std::io::{BufRead, Write};
 use std::path::Path;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, TransactionBehavior};
 
 use crate::Result;
 use crate::store::Store;
@@ -63,6 +63,64 @@ fn copy_to_attached(connection: &Connection, cutoff: &str) -> Result<usize> {
     }
     transaction.commit()?;
     Ok(count)
+}
+
+/// `answer` is where the confirmation is read from, or nothing when there is no terminal.
+pub fn delete(
+    store: &mut Store,
+    now: &str,
+    older_than: &str,
+    answer: Option<impl BufRead>,
+    out: &mut dyn Write,
+) -> Result<()> {
+    let cutoff = cutoff(&store.connection, now, older_than)?;
+    let counts = count_by_provider(&store.connection, &cutoff)?;
+    if counts.is_empty() {
+        return Ok(writeln!(out, "no session is older than {cutoff}")?);
+    }
+    let mut answer = answer.ok_or("deleting needs a confirmation in a terminal")?;
+
+    let total: i64 = counts.iter().map(|(_, count)| count).sum();
+    let providers: Vec<String> = counts
+        .iter()
+        .map(|(provider, count)| format!("{provider} {count}"))
+        .collect();
+    writeln!(
+        out,
+        "Database: {}\nSessions with no activity since {cutoff}: {total}\n  {}\n\
+         To keep a copy, answer no and run archive export first.",
+        store.connection.path().unwrap_or_default(),
+        providers.join(", ")
+    )?;
+    write!(out, "Delete them permanently? (yes/no): ")?;
+    out.flush()?;
+    let mut line = String::new();
+    answer.read_line(&mut line)?;
+    if line.trim() != "yes" {
+        return Ok(writeln!(out, "nothing was deleted")?);
+    }
+
+    let transaction = store
+        .connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let deleted = transaction.execute("DELETE FROM sessions WHERE updated_at < ?1", [&cutoff])?;
+    transaction.commit()?;
+    writeln!(out, "deleted {deleted} sessions")?;
+    out.flush()?;
+    compact(&store.connection).map_err(|error| {
+        format!("the deleted text is still in the database file, compacting failed: {error}").into()
+    })
+}
+
+/// Deleted rows stay readable in the database file and its WAL until both are rewritten.
+fn compact(connection: &Connection) -> Result<()> {
+    connection.execute_batch("VACUUM")?;
+    let blocked: bool =
+        connection.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| row.get(0))?;
+    if blocked {
+        return Err("another process is using the database".into());
+    }
+    Ok(())
 }
 
 /// The time before which a session has to be inactive, in the format of `updated_at`.
@@ -225,5 +283,99 @@ mod tests {
         let output = directory.path().join("old.sqlite3");
         export(&store(), NOW, "10y", &output, &mut Vec::new()).unwrap();
         assert!(!output.exists());
+    }
+
+    fn delete_with(store: &mut Store, age: &str, answer: &str) -> String {
+        let mut out = Vec::new();
+        delete(store, NOW, age, Some(answer.as_bytes()), &mut out).unwrap();
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn only_yes_deletes() {
+        let mut store = store();
+        for answer in ["no\n", "y\n", "YES\n", "\n", "", "yes please\n"] {
+            let text = delete_with(&mut store, "1y", answer);
+            assert!(text.ends_with("nothing was deleted\n"), "{answer}: {text}");
+        }
+        assert_eq!(ids(&store), "old at-cutoff new undated");
+
+        let text = delete_with(&mut store, "1y", "yes\r\n");
+        assert!(
+            text.contains("since 2025-12-30T10:00:00.000Z: 1\n  claude 1\n"),
+            "{text}"
+        );
+        assert!(text.ends_with("deleted 1 sessions\n"), "{text}");
+        assert_eq!(ids(&store), "at-cutoff new undated");
+    }
+
+    #[test]
+    fn without_a_terminal_nothing_is_deleted() {
+        let mut store = store();
+        let result = delete(
+            &mut store,
+            NOW,
+            "1y",
+            None::<std::io::Empty>,
+            &mut Vec::new(),
+        );
+        assert!(result.is_err());
+        assert_eq!(ids(&store), "old at-cutoff new undated");
+    }
+
+    #[test]
+    fn no_match_means_no_question() {
+        let text = delete_with(&mut store(), "10y", "yes\n");
+        assert_eq!(text, "no session is older than 2016-12-30T10:00:00.000Z\n");
+    }
+
+    /// Resumes a session at the moment the question is answered.
+    struct ResumeThenYes<'a>(&'a Path);
+
+    impl std::io::Read for ResumeThenYes<'_> {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            let mut other = Store::open(self.0).unwrap();
+            other
+                .capture(Provider::Claude, "file", |_| {
+                    Ok(session("old", "2026-12-30"))
+                })
+                .unwrap();
+            buffer[..4].copy_from_slice(b"yes\n");
+            Ok(4)
+        }
+    }
+
+    #[test]
+    fn session_resumed_during_the_question_is_kept() {
+        let mut store = store();
+        let path = store.connection.path().unwrap().to_owned();
+        let answer = std::io::BufReader::new(ResumeThenYes(Path::new(&path)));
+        let mut out = Vec::new();
+        delete(&mut store, NOW, "1y", Some(answer), &mut out).unwrap();
+        assert!(
+            String::from_utf8(out)
+                .unwrap()
+                .ends_with("deleted 0 sessions\n")
+        );
+        assert_eq!(ids(&store), "old at-cutoff new undated");
+    }
+
+    #[test]
+    fn deleted_text_is_gone_from_the_files() {
+        let mut store = store();
+        let path = store.connection.path().unwrap().to_owned();
+        let contains = |text: &str| {
+            [path.clone(), format!("{path}-wal")].iter().any(|file| {
+                let content = std::fs::read(file).unwrap();
+                content
+                    .windows(text.len())
+                    .any(|part| part == text.as_bytes())
+            })
+        };
+        assert!(contains("secret of old"));
+        delete_with(&mut store, "1y", "yes\n");
+        assert!(!contains("secret of old"));
+        assert!(!contains("record of old"));
+        assert!(contains("secret of new"));
     }
 }

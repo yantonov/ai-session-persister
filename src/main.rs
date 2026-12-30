@@ -4,7 +4,7 @@ mod config;
 mod normalize;
 mod store;
 
-use std::io::{BufWriter, ErrorKind, Write};
+use std::io::{BufWriter, ErrorKind, IsTerminal, Write};
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -43,19 +43,17 @@ fn is_closed_pipe(error: &(dyn std::error::Error + 'static)) -> bool {
 }
 
 fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
-    if let Command::HookConfig { provider } = cli.command {
-        return commands::hook_config::run(provider, cli.db.as_deref(), out);
-    }
-    let home = config::home()?;
-    let database = config::database(cli.db, &home)?;
-    let open = || Store::open(&database);
+    let open = || Store::open(&config::database(cli.db.clone(), &config::home()?)?);
     match cli.command {
         Command::Hook { provider } => {
             let payload = std::io::read_to_string(std::io::stdin())?;
-            commands::hook::run(open, provider, &payload, &home, out)
+            commands::hook::run(open, provider, &payload, &config::home()?, out)
+        }
+        Command::HookConfig { provider } => {
+            commands::hook_config::run(provider, cli.db.as_deref(), out)
         }
         Command::Ingest { provider, paths } => {
-            commands::ingest::run(&mut open()?, provider, &paths, &home, out)
+            commands::ingest::run(&mut open()?, provider, &paths, &config::home()?, out)
         }
         Command::List { provider, limit } => commands::list::run(&open()?, provider, limit, out),
         Command::Show {
@@ -68,6 +66,10 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
         Command::Archive(Archive::Export { older_than, output }) => {
             commands::archive::export(&open()?, "now", &older_than, &output, out)
         }
-        _ => Err("not implemented".into()),
+        Command::Archive(Archive::Delete { older_than }) => {
+            let stdin = std::io::stdin();
+            let answer = stdin.is_terminal().then(|| stdin.lock());
+            commands::archive::delete(&mut open()?, "now", &older_than, answer, out)
+        }
     }
 }
