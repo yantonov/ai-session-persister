@@ -67,8 +67,8 @@ ai-session-persister hook --provider <name>              # called by the harness
 ai-session-persister ingest --provider <name> <path>...  # import existing transcripts
 ai-session-persister config current                      # print the current config.toml
 ai-session-persister config hook --provider <name>       # print the hook configuration
-ai-session-persister list [--provider <name>] [--limit <n>]  # newest first
-ai-session-persister show --session-id <id>             # print one session
+ai-session-persister session list [--provider <name>] [--limit <n>]  # newest first
+ai-session-persister session show --session-id <id>     # print one session
 ai-session-persister stats sessions [--per <period>]    # count sessions per period
 ai-session-persister stats db                           # row counts and table sizes
 ai-session-persister archive export --older-than <age> --output <file>

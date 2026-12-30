@@ -29,17 +29,18 @@ fn other_commands_can_read_an_export() {
         "old.db",
     ]);
     assert_eq!(output.code, 0, "{}", output.stderr);
-    let list = app.run(&["--db", "old.db", "list"]);
+    let list = app.run(&["--db", "old.db", "session", "list"]);
     assert!(list.stdout.contains("claude-1"), "{}", list.stdout);
     let show = app.run(&[
         "--db",
         "old.db",
+        "session",
         "show",
         "--session-id",
         "claude-1",
         "--json",
     ]);
-    let original = app.run(&["show", "--session-id", "claude-1", "--json"]);
+    let original = app.run(&["session", "show", "--session-id", "claude-1", "--json"]);
     assert_eq!(show.stdout, original.stdout);
 }
 
@@ -49,5 +50,5 @@ fn delete_from_a_script_is_refused() {
     let output = app.run_with_stdin(&["archive", "delete", "--older-than", "1y"], "yes\n");
     assert_eq!(output.code, 1);
     assert!(output.stderr.contains("terminal"), "{}", output.stderr);
-    assert!(app.run(&["list"]).stdout.contains("claude-1"));
+    assert!(app.run(&["session", "list"]).stdout.contains("claude-1"));
 }

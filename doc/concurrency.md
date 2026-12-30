@@ -16,7 +16,7 @@ PRAGMA journal_mode = WAL;
 
 SQLite does not apply `busy_timeout` to the switch to WAL, so that statement is retried for
 the same 10 seconds. It matters when several hooks open a new database together. WAL
-lets `list`, `show` and analysis queries read while a hook writes.
+lets `session list`, `session show` and analysis queries read while a hook writes.
 
 The database must be on a local disk. SQLite WAL mode does not work on network
 filesystems.

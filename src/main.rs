@@ -10,7 +10,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
-use cli::{Archive, Cli, Command, Config, Stats};
+use cli::{Archive, Cli, Command, Config, Session, Stats};
 use store::Store;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -36,7 +36,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// The reader stopped early, as in `list | head`.
+/// The reader stopped early, as in `session list | head`.
 fn is_closed_pipe(error: &(dyn std::error::Error + 'static)) -> bool {
     error
         .downcast_ref::<std::io::Error>()
@@ -60,12 +60,14 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
         Command::Ingest { provider, paths } => {
             commands::ingest::run(&mut open()?, provider, &paths, &config::home()?, out)
         }
-        Command::List { provider, limit } => commands::list::run(&open()?, provider, limit, out),
-        Command::Show {
+        Command::Session(Session::List { provider, limit }) => {
+            commands::list::run(&open()?, provider, limit, out)
+        }
+        Command::Session(Session::Show {
             session_id,
             provider,
             json,
-        } => commands::show::run(&mut open()?, &session_id, provider, json, out),
+        }) => commands::show::run(&mut open()?, &session_id, provider, json, out),
         Command::Stats(Stats::Sessions { per }) => commands::stats::sessions(&open()?, per, out),
         Command::Stats(Stats::Db) => commands::stats::database(&open()?, out),
         Command::Archive(Archive::Export { older_than, output }) => {

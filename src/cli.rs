@@ -34,24 +34,9 @@ pub enum Command {
     /// Print configuration to apply by hand
     #[command(subcommand)]
     Config(Config),
-    /// List stored sessions, newest first
-    List {
-        #[arg(long)]
-        provider: Option<Provider>,
-        #[arg(long, default_value_t = 50, value_name = "N")]
-        limit: u32,
-    },
-    /// Print one stored session
-    Show {
-        /// Full session id, or a unique prefix of it
-        #[arg(long, value_name = "ID", value_parser = NonEmptyStringValueParser::new())]
-        session_id: String,
-        #[arg(long)]
-        provider: Option<Provider>,
-        /// Print everything as JSON, without shortening
-        #[arg(long)]
-        json: bool,
-    },
+    /// List or print stored sessions
+    #[command(subcommand)]
+    Session(Session),
     /// Print statistics about the database
     #[command(subcommand)]
     Stats(Stats),
@@ -70,6 +55,28 @@ pub enum Config {
     Hook {
         #[arg(long)]
         provider: Provider,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Session {
+    /// List stored sessions, newest first
+    List {
+        #[arg(long)]
+        provider: Option<Provider>,
+        #[arg(long, default_value_t = 50, value_name = "N")]
+        limit: u32,
+    },
+    /// Print one stored session
+    Show {
+        /// Full session id, or a unique prefix of it
+        #[arg(long, value_name = "ID", value_parser = NonEmptyStringValueParser::new())]
+        session_id: String,
+        #[arg(long)]
+        provider: Option<Provider>,
+        /// Print everything as JSON, without shortening
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -151,10 +158,10 @@ mod tests {
             "ingest --provider pi a.jsonl dir",
             "config current",
             "config hook --provider pi",
-            "list",
-            "list --provider codex --limit 10",
-            "show --session-id 7f0a6f48",
-            "show --session-id my-run --provider pi --json",
+            "session list",
+            "session list --provider codex --limit 10",
+            "session show --session-id 7f0a6f48",
+            "session show --session-id my-run --provider pi --json",
             "stats sessions",
             "stats sessions --per half-year",
             "stats db",
@@ -175,8 +182,11 @@ mod tests {
             "config",
             "config hook",
             "hook --provider cursor",
-            "show",
-            "show --session-id=",
+            "session",
+            "session show",
+            "session show --session-id=",
+            "list",
+            "show --session-id 7f0a6f48",
             "stats",
             "stats sessions --per decade",
             "archive export --older-than 6m",
@@ -189,7 +199,8 @@ mod tests {
 
     #[test]
     fn defaults() {
-        let Command::List { limit, .. } = parse("list").unwrap().command else {
+        let Command::Session(Session::List { limit, .. }) = parse("session list").unwrap().command
+        else {
             panic!()
         };
         assert_eq!(limit, 50);

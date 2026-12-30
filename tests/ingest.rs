@@ -78,7 +78,7 @@ fn codex_transcript_is_ingested() {
         transcript.to_str().unwrap(),
     ]);
     assert_eq!(output.code, 0, "{}", output.stderr);
-    let output = app.run(&["show", "--session-id", "codex-1"]);
+    let output = app.run(&["session", "show", "--session-id", "codex-1"]);
     assert!(
         output.stdout.contains("call apply_patch"),
         "{}",
@@ -92,7 +92,7 @@ fn pi_transcript_is_ingested() {
     let transcript = fixture("pi/session.jsonl");
     let output = app.run(&["ingest", "--provider", "pi", transcript.to_str().unwrap()]);
     assert_eq!(output.code, 0, "{}", output.stderr);
-    let output = app.run(&["show", "--session-id", "pi-1"]);
+    let output = app.run(&["session", "show", "--session-id", "pi-1"]);
     assert!(output.stdout.contains("a.txt"), "{}", output.stdout);
 }
 
@@ -112,6 +112,6 @@ fn codex_title_comes_from_the_index_in_the_home_directory() {
         "codex",
         transcript.to_str().unwrap(),
     ]);
-    let output = app.run(&["list"]);
+    let output = app.run(&["session", "list"]);
     assert!(output.stdout.contains("Named thread"), "{}", output.stdout);
 }

@@ -85,7 +85,7 @@ fn malformed_config_file_is_reported() {
     let app = App::new();
     std::fs::create_dir(app.path(".ai-session-persister")).unwrap();
     std::fs::write(app.path(".ai-session-persister/config.toml"), "db =").unwrap();
-    let output = app.run(&["list"]);
+    let output = app.run(&["session", "list"]);
     assert_eq!(output.code, 1);
     assert!(output.stderr.contains("config.toml"), "{}", output.stderr);
 }

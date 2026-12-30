@@ -9,8 +9,9 @@ ai-session-persister [--db <path>] <command>
   ingest --provider <name> <path>...      import files, or directories recursively
   config current                          print the current config.toml to stdout
   config hook --provider <name>           print the hook configuration to stdout
-  list [--provider <name>] [--limit <n>]  list stored sessions, newest first; all providers by default
-  show --session-id <id> [--provider <name>] [--json]
+  session list [--provider <name>] [--limit <n>]
+                                          list stored sessions, newest first; all providers by default
+  session show --session-id <id> [--provider <name>] [--json]
                                           print one stored session
   stats sessions [--per <period>]         count stored sessions per period and provider
   stats db                                print row counts and sizes of all tables
@@ -22,21 +23,21 @@ ai-session-persister [--db <path>] <command>
 
 `<name>` is `claude`, `codex` or `pi`. `--provider` is required for `hook`,
 `ingest` and `config hook`: every caller knows it, and guessing it from file contents is
-fragile. In `list` and `show` it is an optional filter. `stats` and
+fragile. In `session list` and `session show` it is an optional filter. `stats` and
 `archive` cover all providers.
 
 `version`, `--version` and `-V` print the same line, `ai-session-persister <version> (<hash>)`.
 The hash is the full commit hash at build time, or `unknown` for a build without git.
 Uncommitted changes are not marked.
 
-`list` orders sessions by last activity, `updated_at`, newest first; sessions without it come
+`session list` orders sessions by last activity, `updated_at`, newest first; sessions without it come
 last. `--limit` defaults to 50. It prints metadata only, never messages or tool calls: the
 provider, full session id, last activity, directory and title. To read a session, pass its
-id to `show`.
+id to `session show`.
 
-`show` matches `--session-id` against `external_id`: an exact match first, then a unique
+`session show` matches `--session-id` against `external_id`: an exact match first, then a unique
 prefix. Pi accepts custom session ids, so one id can exist under two providers. When several
-sessions match, `show` prints them with their providers and exits with 1; it never guesses.
+sessions match, `session show` prints them with their providers and exits with 1; it never guesses.
 The default output is a readable timeline with long tool output shortened. `--json` prints
 everything in full.
 
@@ -70,7 +71,7 @@ total         26     43   592    661
 | `year` | `2026` |
 
 - A session counts once, in the period of its `started_at`, in UTC.
-- Subagent sessions are counted, as in `list`.
+- Subagent sessions are counted, as in `session list`.
 - Periods without sessions are left out. Sessions without `started_at` are in a last row,
   `unknown`.
 
@@ -111,7 +112,7 @@ the same [schema](schema.md). The other commands can read it:
 
 ```
 ai-session-persister archive export --older-than 6m --output old-sessions.sqlite3
-ai-session-persister --db old-sessions.sqlite3 list
+ai-session-persister --db old-sessions.sqlite3 session list
 ```
 
 Export deletes nothing. It fails if the output file exists, and creates no file when no

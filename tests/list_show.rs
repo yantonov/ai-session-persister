@@ -4,7 +4,7 @@ use common::{App, fixture};
 
 #[test]
 fn list_of_an_empty_database() {
-    let output = App::new().run(&["list"]);
+    let output = App::new().run(&["session", "list"]);
     assert_eq!(output.code, 0, "{}", output.stderr);
     assert_eq!(output.stdout.lines().count(), 1);
 }
@@ -19,7 +19,7 @@ fn list_shows_an_ingested_session_without_its_content() {
         "claude",
         transcript.to_str().unwrap(),
     ]);
-    let output = app.run(&["list", "--provider", "claude", "--limit", "5"]);
+    let output = app.run(&["session", "list", "--provider", "claude", "--limit", "5"]);
     assert_eq!(output.code, 0, "{}", output.stderr);
     assert!(output.stdout.contains("claude-1"), "{}", output.stdout);
     assert!(output.stdout.contains("Fix the build"));
@@ -37,7 +37,7 @@ fn show_prints_the_timeline() {
         "claude",
         transcript.to_str().unwrap(),
     ]);
-    let output = app.run(&["show", "--session-id", "claude"]);
+    let output = app.run(&["session", "show", "--session-id", "claude"]);
     assert_eq!(output.code, 0, "{}", output.stderr);
     assert!(output.stdout.contains("] call Bash\n{\"command\":\"make\""));
     assert!(
@@ -49,7 +49,7 @@ fn show_prints_the_timeline() {
 
 #[test]
 fn show_of_an_unknown_id_exits_with_1() {
-    let output = App::new().run(&["show", "--session-id", "nope"]);
+    let output = App::new().run(&["session", "show", "--session-id", "nope"]);
     assert_eq!(output.code, 1);
     assert_eq!(output.stderr, "error: no session matches nope\n");
 }
