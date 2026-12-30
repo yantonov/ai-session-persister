@@ -1,9 +1,11 @@
 use std::path::Path;
 use std::time::Duration;
 
-use rusqlite::{Connection, TransactionBehavior};
+use rusqlite::{Connection, TransactionBehavior, params};
 
 use crate::Result;
+use crate::cli::Provider;
+use crate::normalize::Session;
 
 const SCHEMA: &str = include_str!("schema.sql");
 const SCHEMA_VERSION: i64 = 1;
@@ -50,6 +52,98 @@ impl Store {
         }
         Ok(transaction.commit()?)
     }
+
+    /// Replaces the stored copy of a session with what `read` returns.
+    ///
+    /// `read` runs while this process holds the write lock. If it ran earlier, a process that
+    /// waited for the lock could overwrite a newer copy with an older one.
+    pub fn capture(
+        &mut self,
+        provider: Provider,
+        source_path: &str,
+        read: impl FnOnce(&Connection) -> Result<Session>,
+    ) -> Result<()> {
+        let transaction = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let session = read(&transaction)?;
+        let id = upsert_session(&transaction, provider, source_path, &session)?;
+        transaction.execute("DELETE FROM records WHERE session_id = ?1", [id])?;
+        insert_records(&transaction, id, &session)?;
+        insert_events(&transaction, id, &session)?;
+        Ok(transaction.commit()?)
+    }
+}
+
+fn upsert_session(
+    connection: &Connection,
+    provider: Provider,
+    source_path: &str,
+    session: &Session,
+) -> Result<i64> {
+    Ok(connection.query_row(
+        "INSERT INTO sessions(provider, external_id, cwd, parent_external_id, title, model,
+                              started_at, updated_at, source_path)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6,
+                 strftime('%Y-%m-%dT%H:%M:%fZ', ?7), strftime('%Y-%m-%dT%H:%M:%fZ', ?8), ?9)
+         ON CONFLICT(provider, external_id) DO UPDATE SET
+             cwd = excluded.cwd,
+             parent_external_id = excluded.parent_external_id,
+             title = excluded.title,
+             model = excluded.model,
+             started_at = excluded.started_at,
+             updated_at = excluded.updated_at,
+             source_path = excluded.source_path
+         RETURNING id",
+        params![
+            provider.name(),
+            session.external_id,
+            session.cwd,
+            session.parent_external_id,
+            session.title,
+            session.model,
+            session.started_at,
+            session.updated_at,
+            source_path,
+        ],
+        |row| row.get(0),
+    )?)
+}
+
+fn insert_records(connection: &Connection, session_id: i64, session: &Session) -> Result<()> {
+    let mut insert = connection.prepare("INSERT INTO records VALUES (?1, ?2, ?3)")?;
+    for (index, raw) in session.records.iter().enumerate() {
+        insert.execute(params![session_id, index as i64 + 1, raw])?;
+    }
+    Ok(())
+}
+
+fn insert_events(connection: &Connection, session_id: i64, session: &Session) -> Result<()> {
+    let mut insert = connection.prepare(
+        "INSERT INTO events(session_id, line_no, block_no, kind, timestamp, role, text, model,
+                            usage_json, native_id, native_parent_id, tool_call_id, tool_name,
+                            is_error)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+    )?;
+    for event in &session.events {
+        insert.execute(params![
+            session_id,
+            event.line_no as i64,
+            event.block_no as i64,
+            event.kind.name(),
+            event.timestamp,
+            event.role,
+            event.text,
+            event.model,
+            event.usage_json,
+            event.native_id,
+            event.native_parent_id,
+            event.tool_call_id,
+            event.tool_name,
+            event.is_error,
+        ])?;
+    }
+    Ok(())
 }
 
 fn schema_version(connection: &Connection) -> Result<i64> {
@@ -70,6 +164,43 @@ fn create_private_file(path: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::normalize::{Event, Kind};
+
+    fn session(id: &str, lines: usize) -> Session {
+        Session {
+            external_id: id.into(),
+            started_at: Some("2026-01-01T00:00:00Z".into()),
+            records: (1..=lines).map(|line| format!("line {line}")).collect(),
+            events: (1..=lines)
+                .map(|line_no| Event {
+                    line_no,
+                    text: Some(format!("text {line_no}")),
+                    ..Event::default()
+                })
+                .collect(),
+            ..Session::default()
+        }
+    }
+
+    fn capture(store: &mut Store, provider: Provider, session: &Session) {
+        store
+            .capture(provider, "file", |_| Ok(session.clone()))
+            .unwrap();
+    }
+
+    fn all_rows(store: &Store) -> String {
+        store
+            .connection
+            .query_row(
+                "SELECT group_concat(concat_ws('|', s.id, s.provider, s.external_id, s.started_at,
+                                               r.line_no, r.raw, e.kind, e.text), char(10))
+                 FROM sessions s JOIN records r ON r.session_id = s.id
+                 LEFT JOIN events e ON e.session_id = s.id AND e.line_no = r.line_no",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
 
     fn count(connection: &Connection, table: &str) -> i64 {
         connection
@@ -141,5 +272,92 @@ mod tests {
             .unwrap();
         assert_eq!(count(&store.connection, "records"), 0);
         assert_eq!(count(&store.connection, "events"), 0);
+    }
+
+    #[test]
+    fn capturing_twice_leaves_identical_rows() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&directory.path().join("db")).unwrap();
+        capture(&mut store, Provider::Claude, &session("a", 2));
+        let first = all_rows(&store);
+        capture(&mut store, Provider::Claude, &session("a", 2));
+        assert_eq!(all_rows(&store), first);
+        assert_eq!(
+            first,
+            "1|claude|a|2026-01-01T00:00:00.000Z|1|line 1|message|text 1\n\
+             1|claude|a|2026-01-01T00:00:00.000Z|2|line 2|message|text 2"
+        );
+    }
+
+    #[test]
+    fn longer_transcript_replaces_shorter_one() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&directory.path().join("db")).unwrap();
+        capture(&mut store, Provider::Claude, &session("a", 1));
+        capture(&mut store, Provider::Claude, &session("a", 3));
+        assert_eq!(count(&store.connection, "sessions"), 1);
+        assert_eq!(count(&store.connection, "records"), 3);
+        assert_eq!(count(&store.connection, "events"), 3);
+    }
+
+    #[test]
+    fn failed_read_keeps_the_previous_capture() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&directory.path().join("db")).unwrap();
+        capture(&mut store, Provider::Pi, &session("a", 2));
+        let result = store.capture(Provider::Pi, "file", |_| Err("unreadable".into()));
+        assert_eq!(result.unwrap_err().to_string(), "unreadable");
+        assert_eq!(count(&store.connection, "records"), 2);
+    }
+
+    #[test]
+    fn same_id_under_two_providers_is_two_sessions() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&directory.path().join("db")).unwrap();
+        capture(&mut store, Provider::Claude, &session("a", 1));
+        capture(&mut store, Provider::Pi, &session("a", 1));
+        assert_eq!(count(&store.connection, "sessions"), 2);
+    }
+
+    #[test]
+    fn tool_calls_view_pairs_calls_with_results() {
+        let tool = |line_no, kind, id: &str, text: &str| Event {
+            line_no,
+            kind,
+            tool_call_id: Some(id.into()),
+            text: Some(text.into()),
+            ..Event::default()
+        };
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&directory.path().join("db")).unwrap();
+        let mut session = session("a", 3);
+        session.events = vec![
+            tool(1, Kind::ToolCall, "done", "{}"),
+            tool(2, Kind::ToolCall, "interrupted", "{}"),
+            tool(3, Kind::ToolResult, "done", "output"),
+        ];
+        capture(&mut store, Provider::Codex, &session);
+        let rows: String = store
+            .connection
+            .query_row(
+                "SELECT group_concat(tool_call_id || '=' || ifnull(result, 'NULL'), ' '
+                                     ORDER BY tool_call_id)
+                 FROM tool_calls",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(rows, "done=output interrupted=NULL");
+    }
+
+    #[test]
+    fn locked_database_is_an_error_after_the_timeout() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("db");
+        let holder = Store::open(&path).unwrap();
+        holder.connection.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let mut store = Store::open_with_timeout(&path, Duration::from_millis(20)).unwrap();
+        let result = store.capture(Provider::Pi, "file", |_| Ok(session("a", 1)));
+        assert!(result.unwrap_err().to_string().contains("locked"));
     }
 }

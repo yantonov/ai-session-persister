@@ -1,5 +1,10 @@
+#[allow(dead_code)]
 mod cli;
 mod config;
+// Used from the first command on.
+#[allow(dead_code)]
+mod normalize;
+#[allow(dead_code)]
 mod store;
 
 use std::process::ExitCode;
