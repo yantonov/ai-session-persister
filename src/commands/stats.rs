@@ -235,4 +235,9 @@ mod tests {
         assert!(records >= 1.8 && records <= file, "{text}");
         assert_eq!(lines[6], ["WAL", "file", "0.0", "MB"]);
     }
+
+    #[test]
+    fn missing_file_has_no_size() {
+        assert_eq!(file_size("missing.db-wal"), 0);
+    }
 }

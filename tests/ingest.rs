@@ -95,3 +95,23 @@ fn pi_transcript_is_ingested() {
     let output = app.run(&["show", "--session-id", "pi-1"]);
     assert!(output.stdout.contains("a.txt"), "{}", output.stdout);
 }
+
+#[test]
+fn codex_title_comes_from_the_index_in_the_home_directory() {
+    let app = App::new();
+    std::fs::create_dir(app.path(".codex")).unwrap();
+    std::fs::write(
+        app.path(".codex/session_index.jsonl"),
+        "{\"id\":\"codex-1\",\"thread_name\":\"Named thread\"}\n",
+    )
+    .unwrap();
+    let transcript = fixture("codex/session.jsonl");
+    app.run(&[
+        "ingest",
+        "--provider",
+        "codex",
+        transcript.to_str().unwrap(),
+    ]);
+    let output = app.run(&["list"]);
+    assert!(output.stdout.contains("Named thread"), "{}", output.stdout);
+}
