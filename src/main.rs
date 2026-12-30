@@ -56,6 +56,11 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
             let config = config::current(cli.db, &config::home()?)?;
             Ok(write!(out, "{config}")?)
         }
+        Command::Config(Config::Location) => Ok(writeln!(
+            out,
+            "{}",
+            config::file(&config::home()?).display()
+        )?),
         Command::Config(Config::Hook { provider }) => {
             commands::hook_config::run(provider, cli.db.as_deref(), out)
         }

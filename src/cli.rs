@@ -54,6 +54,8 @@ pub enum Command {
 pub enum Config {
     /// Print the current config.toml, or the default one if the file does not exist
     Current,
+    /// Print where config.toml belongs, whether or not the file exists
+    Location,
     /// Print the hook configuration of a harness
     Hook {
         /// claude, codex or pi, or letters that fit only one of them, such as cl
@@ -188,6 +190,7 @@ mod tests {
             "--db x.sqlite3 hook --provider codex",
             "ingest --provider pi a.jsonl dir",
             "config current",
+            "config location",
             "config hook --provider pi",
             "session list",
             "session list --provider codex --limit 10",

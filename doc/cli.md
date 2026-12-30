@@ -8,6 +8,7 @@ ai-session-persister [--db <path>] <command>
   hook --provider <name>                  read a hook payload on stdin, store the session
   ingest --provider <name> <path>...      import files, or directories recursively
   config current                          print the current config.toml to stdout
+  config location                         print the path where config.toml belongs
   config hook --provider <name>           print the hook configuration to stdout
   session list [--provider <name>] [--limit <n>]
                                           list stored sessions, newest first; all providers by default
@@ -170,6 +171,9 @@ error: falling back silently would split the data over two databases.
 `config current` prints the location in use as the content of a `config.toml`. When the file
 does not exist or does not set `db`, that is the default location; `--db` overrides both. It
 creates neither the file nor the database, and does not repeat comments from an existing file.
+
+`config location` prints the absolute path of `config.toml`, whether or not the file exists, so
+you know where to create it. It does not read or create the file, and `--db` does not change it.
 
 The home directory layout is the same on every platform and matches `~/.claude`,
 `~/.codex` and `~/.pi`.

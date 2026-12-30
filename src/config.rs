@@ -17,14 +17,17 @@ pub fn home() -> Result<PathBuf> {
     std::env::home_dir().ok_or_else(|| "the home directory is unknown".into())
 }
 
+pub fn file(home: &Path) -> PathBuf {
+    home.join(DIRECTORY).join("config.toml")
+}
+
 /// The first of: the command line, the config file, the default location.
 pub fn database(from_command_line: Option<PathBuf>, home: &Path) -> Result<PathBuf> {
     if let Some(db) = from_command_line {
         return Ok(db);
     }
-    let directory = home.join(DIRECTORY);
-    let from_file = read_config(&directory.join("config.toml"))?;
-    Ok(from_file.unwrap_or_else(|| directory.join("sessions.sqlite3")))
+    let from_file = read_config(&file(home))?;
+    Ok(from_file.unwrap_or_else(|| home.join(DIRECTORY).join("sessions.sqlite3")))
 }
 
 /// The content of a config file that selects the database in use.
