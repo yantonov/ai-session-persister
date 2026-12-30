@@ -43,6 +43,9 @@ fn is_closed_pipe(error: &(dyn std::error::Error + 'static)) -> bool {
 }
 
 fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
+    if let Command::HookConfig { provider } = cli.command {
+        return commands::hook_config::run(provider, cli.db.as_deref(), out);
+    }
     let home = config::home()?;
     let database = config::database(cli.db, &home)?;
     let open = || Store::open(&database);

@@ -1,4 +1,5 @@
 pub mod hook;
+pub mod hook_config;
 pub mod ingest;
 pub mod list;
 pub mod show;

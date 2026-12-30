@@ -112,3 +112,14 @@ fn parallel_hooks_on_a_new_database_leave_one_session() {
         "5"
     );
 }
+
+#[test]
+fn hook_config_creates_no_files() {
+    let app = App::new();
+    for provider in ["claude", "codex", "pi"] {
+        let output = app.run(&["hook-config", "--provider", provider]);
+        assert_eq!(output.code, 0, "{}", output.stderr);
+        assert!(!output.stdout.contains("--db"), "{}", output.stdout);
+    }
+    assert_eq!(std::fs::read_dir(app.dir.path()).unwrap().count(), 0);
+}
