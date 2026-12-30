@@ -1,4 +1,5 @@
 mod claude;
+mod codex;
 
 use std::path::Path;
 
@@ -66,12 +67,16 @@ pub fn read(
     provider: Provider,
     transcript: &Path,
     _connection: &Connection,
-    _home: &Path,
+    home: &Path,
 ) -> Result<Session> {
     let content = std::fs::read(transcript)?;
     match provider {
         Provider::Claude => claude::parse(&content),
-        Provider::Codex | Provider::Pi => Err("not implemented".into()),
+        Provider::Codex => {
+            let index = std::fs::read_to_string(home.join(".codex/session_index.jsonl")).ok();
+            codex::parse(&content, index.as_deref())
+        }
+        Provider::Pi => Err("not implemented".into()),
     }
 }
 

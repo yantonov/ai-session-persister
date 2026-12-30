@@ -66,3 +66,22 @@ fn a_failing_file_does_not_stop_the_others() {
     assert!(output.stderr.contains("missing.jsonl"), "{}", output.stderr);
     assert_eq!(rows(&app).len(), 6);
 }
+
+#[test]
+fn codex_transcript_is_ingested() {
+    let app = App::new();
+    let transcript = fixture("codex/session.jsonl");
+    let output = app.run(&[
+        "ingest",
+        "--provider",
+        "codex",
+        transcript.to_str().unwrap(),
+    ]);
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    let output = app.run(&["show", "--session-id", "codex-1"]);
+    assert!(
+        output.stdout.contains("call apply_patch"),
+        "{}",
+        output.stdout
+    );
+}
