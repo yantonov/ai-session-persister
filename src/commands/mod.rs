@@ -1,3 +1,4 @@
+pub mod archive;
 pub mod hook;
 pub mod hook_config;
 pub mod ingest;

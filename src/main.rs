@@ -9,7 +9,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
-use cli::{Cli, Command, Stats};
+use cli::{Archive, Cli, Command, Stats};
 use store::Store;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -65,6 +65,9 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
         } => commands::show::run(&mut open()?, &session_id, provider, json, out),
         Command::Stats(Stats::Sessions { per }) => commands::stats::sessions(&open()?, per, out),
         Command::Stats(Stats::Db) => commands::stats::database(&open()?, out),
+        Command::Archive(Archive::Export { older_than, output }) => {
+            commands::archive::export(&open()?, "now", &older_than, &output, out)
+        }
         _ => Err("not implemented".into()),
     }
 }
