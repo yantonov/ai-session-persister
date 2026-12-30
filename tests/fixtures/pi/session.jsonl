@@ -1,0 +1,7 @@
+{"type":"session","version":3,"id":"pi-1","timestamp":"2026-01-03T10:00:00.000Z","cwd":"/work"}
+{"type":"message","id":"e1","parentId":null,"timestamp":"2026-01-03T10:00:01.000Z","message":{"role":"user","content":[{"type":"text","text":"List the files"}]}}
+{"type":"message","id":"e2","parentId":"e1","timestamp":"2026-01-03T10:00:02.000Z","message":{"role":"assistant","model":"pi-test","content":[{"type":"text","text":"Listing."},{"type":"toolCall","id":"c1","name":"bash","arguments":{"command":"ls"}}],"usage":{"input":5,"output":3}}}
+{"type":"message","id":"e3","parentId":"e2","timestamp":"2026-01-03T10:00:03.000Z","message":{"role":"toolResult","toolCallId":"c1","toolName":"bash","content":[{"type":"text","text":"a.txt"},{"type":"text","text":"b.txt"}],"isError":false}}
+{"type":"compaction","id":"e4","parentId":"e3","timestamp":"2026-01-03T10:00:04.000Z","summary":"Files were listed"}
+{"type":"branch_summary","id":"e5","parentId":"e1","timestamp":"2026-01-03T10:00:05.000Z","summary":"Other branch"}
+{"type":"model_change","id":"e6","parentId":"e5","timestamp":"2026-01-03T10:00:06.000Z","modelId":"other"}

@@ -1,5 +1,6 @@
 mod claude;
 mod codex;
+mod pi;
 
 use std::path::Path;
 
@@ -66,7 +67,7 @@ impl Kind {
 pub fn read(
     provider: Provider,
     transcript: &Path,
-    _connection: &Connection,
+    connection: &Connection,
     home: &Path,
 ) -> Result<Session> {
     let content = std::fs::read(transcript)?;
@@ -76,7 +77,7 @@ pub fn read(
             let index = std::fs::read_to_string(home.join(".codex/session_index.jsonl")).ok();
             codex::parse(&content, index.as_deref())
         }
-        Provider::Pi => Err("not implemented".into()),
+        Provider::Pi => pi::parse(&content, connection),
     }
 }
 
