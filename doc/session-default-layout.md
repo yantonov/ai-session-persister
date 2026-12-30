@@ -3,8 +3,8 @@
 All three harnesses store every session on local disk as append-only JSONL. Nothing is
 synced to a server. Paths below are relative to `$HOME`.
 
-Facts in this document were measured on 2026-11-08 on a Windows machine. Record types and
-subagent storage were checked on 2026-12-30.
+The formats belong to the harnesses and can change. They were last checked on 2026-12-30, on
+Windows.
 
 ## Claude Code
 
@@ -30,19 +30,11 @@ C:\Users\<username>\Development\git\cli  ->  C--Users-<username>-Development-git
 Read `cwd` from the records instead of decoding the directory name. Claude Code
 repeats `cwd` on every record.
 
-### Measured
-
-- 44 project directories
-- 202 top-level session files
-- 43 subagent files
-- 119 MB total
-- oldest session 2026-10-10, newest 2026-11-08
-
 ### Related stores in the same tree
 
 | Path | Content |
 |---|---|
-| `~/.claude/history.jsonl` | Global prompt history, 3348 lines on this machine. Not per-session. |
+| `~/.claude/history.jsonl` | Global prompt history. Not per-session. |
 | `~/.claude/file-history/<session-uuid>/` | Pre-edit file backups, 35 directories. |
 | `~/.claude/session-env/<session-uuid>/` | Empty directories on this machine. |
 | `~/.claude/projects/<encoded-cwd>/memory/` | Per-project agent memory. |
@@ -96,13 +88,6 @@ C:\Users\<username>\Development\git\cli\session-analyzer
 
 Read `cwd` from the session header instead of decoding the directory name.
 
-### Measured
-
-- 87 project directories
-- 448 session files
-- 144 MB total
-- oldest session 2026-10-04, newest 2026-11-08
-
 ### Live session handles
 
 During a run Pi exports `PI_SESSION_FILE` (absolute path to the JSONL) and
@@ -142,16 +127,6 @@ no working-directory encoding anywhere in the path, so the same project produces
 under many date directories. `<session-id>` is a UUID.
 
 Read `cwd` from the `session_meta` payload on the first line.
-
-### Measured
-
-- 41 session files
-- 17 MB total
-- oldest session 2026-06-15, newest 2026-09-29
-- 4 date directories: 2026-06-15 to 2026-06-17, then a gap, then 2026-09-29
-
-The corpus is smaller and much older than the other two harnesses, and it stops well
-before the present day.
 
 ### Related stores in the same directory
 
@@ -225,14 +200,3 @@ Record counts from one representative 6-turn file: 190 `response_item`, 100
    `system` message sections. Recent Claude Code versions store it in
    `api-request-shape` records; in transcripts without them, loaded guidance has to be
    inferred from attachments and tool context.
-
-## Confirmation command
-
-```bash
-ls -d ~/.claude/projects/*/ | wc -l      # Claude Code project directories
-find ~/.claude/projects -name '*.jsonl' | wc -l
-ls -d ~/.pi/agent/sessions/*/ | wc -l    # Pi project directories
-find ~/.pi/agent/sessions -name '*.jsonl' | wc -l
-ls -d ~/.codex/sessions/*/*/*/ | wc -l   # Codex date directories
-find ~/.codex/sessions -name '*.jsonl' | wc -l
-```

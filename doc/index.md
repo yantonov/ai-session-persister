@@ -14,7 +14,6 @@ yet.
 | [`concurrency.md`](concurrency.md) | how parallel hooks share one database, and what a capture can miss |
 | [`normalization.md`](normalization.md) | how each harness maps to the schema, and the traps |
 | [`session-default-layout.md`](session-default-layout.md) | where each harness stores transcripts, and their record shapes |
-| [`plan.md`](plan.md) | implementation steps |
 
 ## Scope
 

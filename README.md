@@ -12,6 +12,7 @@ documentation, and prompt assets.
   - [Inputs](#inputs)
   - [Outputs](#outputs)
 - [Documentation](#documentation)
+- [Development](#development)
 - [Status](#status)
 - [License](#license)
 
@@ -119,7 +120,19 @@ Exact report formats are not fixed yet.
 - [`doc/schema.md`](doc/schema.md) - the SQLite schema.
 - [`doc/concurrency.md`](doc/concurrency.md) - how parallel hooks share one database.
 - [`doc/normalization.md`](doc/normalization.md) - how each harness maps to the schema.
-- [`doc/plan.md`](doc/plan.md) - implementation steps.
+
+## Development
+
+These have to pass before each commit:
+
+```
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+Test transcripts in `tests/fixtures/` are written by hand. Never commit real ones: they can
+contain secrets.
 
 ## Status
 
