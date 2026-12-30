@@ -1,10 +1,9 @@
 # AGENTS.md
 
 ## Project
-`session-analyzer` mines coding agent sessions for evidence about which harness
-guidance works. Its first layer is the command line tool `ai-session-persister`:
-hooks of Claude Code, Codex and Pi call it to store each session in one normalized
-SQLite database. The second layer, reports on that database, is not designed yet.
+`ai-session-persister` is a command line tool that stores coding agent sessions. Hooks of
+Claude Code, Codex and Pi call it to store each session in one normalized SQLite database.
+Analysis of the stored sessions is out of scope.
 
 Stack: Rust (edition 2024), plain `cargo`, one crate. SQLite is compiled in through
 `rusqlite`. No server, no daemon, no network calls.

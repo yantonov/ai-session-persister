@@ -82,8 +82,8 @@ stripped and `/`, `\`, `:` replaced by `-`. Dots are preserved, so this encoding
 differs from the Claude Code encoding for the same directory.
 
 ```
-C:\Users\<username>\Development\git\cli\session-analyzer
-  ->  --C--Users-<username>-Development-git-cli-session-analyzer--
+C:\Users\<username>\Development\git\cli\ai-session-persister
+  ->  --C--Users-<username>-Development-git-cli-ai-session-persister--
 ```
 
 Read `cwd` from the session header instead of decoding the directory name.
@@ -101,7 +101,7 @@ without `id` or `parentId`.
 
 ```json
 {"type":"session","version":3,"id":"01a1bc0f-...","timestamp":"2026-11-08T16:48:26.256Z",
- "cwd":"C:\\Users\\<username>\\Development\\git\\cli\\session-analyzer"}
+ "cwd":"C:\\Users\\<username>\\Development\\git\\cli\\ai-session-persister"}
 ```
 
 A forked or cloned session also has `parentSession`, the path of the original file.

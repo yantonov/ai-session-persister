@@ -1,11 +1,8 @@
 # Documentation
 
-`ai-session-persister` is the Rust command line tool of this project. Harness hooks call
-it to copy Claude Code, Codex and Pi sessions into one normalized SQLite database.
-Analysis then runs on that database instead of on three transcript formats.
-
-These documents cover the capture layer. Reports are a later layer and are not designed
-yet.
+`ai-session-persister` is a Rust command line tool. Harness hooks call it to copy Claude
+Code, Codex and Pi sessions into one normalized SQLite database, which can then be queried
+instead of three transcript formats.
 
 | Document | Content |
 |---|---|
@@ -28,6 +25,7 @@ In scope:
 
 Out of scope:
 
+- analyzing what the sessions contain: other tools can query the database
 - editing harness configuration: the tool prints it, the user applies it
 - modifying or deleting transcripts
 - watching the filesystem

@@ -1,16 +1,16 @@
-# session-analyzer
+# ai-session-persister
 
-Analyze Claude Code, Pi, and Codex session transcripts automatically, and turn what
-they contain into concrete improvements to local harness configuration, agent
-documentation, and prompt assets.
+Store Claude Code, Codex and Pi sessions in one normalized SQLite database, so they outlive
+the transcripts of the harness and can be read and queried in one format.
 
 ## Table of contents
 
 - [Why](#why)
 - [What it does](#what-it-does)
-  - [Capture](#capture)
+  - [Commands](#commands)
+  - [Setup](#setup)
   - [Inputs](#inputs)
-  - [Outputs](#outputs)
+  - [Output](#output)
 - [Documentation](#documentation)
 - [Development](#development)
 - [Status](#status)
@@ -18,49 +18,28 @@ documentation, and prompt assets.
 
 ## Why
 
-Harness configuration is written once and then trusted forever. An `AGENTS.md` rule, a
-skill description, a system prompt section, or a tool description is added because it
-seemed useful, and afterwards nobody can prove that it helps, that it is ever read, or
-that it prevents the mistakes it was written for.
+Each harness stores its sessions locally as JSONL transcripts: the prompts, the answers, the
+tool calls and their results. That is not a lasting or convenient archive:
 
-The evidence needed to answer those questions already exists. Every session, on every
-one of these harnesses, is stored locally as a JSONL transcript: the prompts that were
-sent, the rules that were loaded, the tools that were called, the corrections the user
-made, and the tangents the agent took before it got the task right.
+- **Transcripts disappear.** Claude Code deletes them after about a month.
+- **Every harness has its own format.** The files share no schema, so one question about all
+  sessions needs three parsers.
+- **Files are hard to query.** Finding a session, or counting sessions per month, means
+  scanning all of them.
 
-Read as a whole, those transcripts show which guidance is doing work and which is
-inert. This project mines them for that evidence, so harness changes stop being
-guesses and start being measurements:
-
-- **Rules that are ignored.** A convention is stated in `AGENTS.md` and the agent
-  breaks it in a later session. The transcript shows both, so the rule can be rewritten
-  or moved to a place the agent actually reads.
-- **Rework loops.** The same misunderstanding, the same wrong file, the same failed
-  command, repeated across projects, points at a missing instruction or a misleading
-  description rather than at the individual task.
-- **Documentation gaps.** Questions the user asks in the first turn of a session are
-  documentation requests by another name: the material existed but was not findable.
-- **Dead weight.** Guidance that is never referenced, never contradicted and never
-  followed up on is a candidate for removal. Context is a budget; unused rules spend it.
-- **Cost and duration.** Token, tool-call and wall-clock patterns per project and per
-  model make the price of a harness change comparable.
-
-The corpus is large and already available: on this machine alone, Claude Code, Pi and
-Codex together hold more than a thousand sessions and over 400 MB of transcripts. It is
-not permanent, though: Claude Code deletes transcripts after about a month, so sessions
-have to be copied out before patterns can be followed over time.
+This tool copies the sessions into one database that you own. It keeps every original
+transcript line next to the normalized data, so nothing is lost in the conversion.
 
 ## What it does
 
-The project has two layers. Capture is a Rust command line tool, `ai-session-persister`,
-that copies the sessions of each harness into one normalized SQLite database. Analysis
-reads that database and reports on patterns that map back to harness and documentation
-changes.
+`ai-session-persister` is one native binary. Each harness calls it from its own lifecycle
+hooks, so sessions are stored as they happen, without a daemon. Existing transcripts can be
+imported. Stored sessions can be listed, printed, counted, exported and deleted.
 
-### Capture
+It does not analyze what the sessions contain. Other tools can do that with SQL on the
+database.
 
-Each harness calls the tool from its own lifecycle hooks, so sessions are stored as they
-happen, without a daemon. Existing transcripts can be imported.
+### Commands
 
 ```
 ai-session-persister hook --provider <name>              # called by the harness
@@ -81,7 +60,9 @@ ai-session-persister version                            # version and commit of 
 configuration files. The database is `~/.ai-session-persister/sessions.sqlite3` unless
 `~/.ai-session-persister/config.toml` or `--db` says otherwise.
 
-To set it up, build it, import what exists, and configure each harness from the output of
+### Setup
+
+Build the tool, import what exists, and configure each harness from the output of
 `config hook`. `make install` copies the binary to `~/.local/bin`:
 
 ```
@@ -105,13 +86,11 @@ stores a versioned entry tree linked by `id`/`parentId`, and Codex stores timest
 rollout events with a session metadata header. Each harness therefore gets its own
 normalizer; there is no shared parser.
 
-### Outputs
+### Output
 
-Reports about guidance and harness behavior: rules that are stated but violated,
-repeated failure patterns, first-turn questions that reveal documentation gaps, unused
-configuration, and per-project token and duration profiles.
-
-Exact report formats are not fixed yet.
+One SQLite database: sessions, their events (messages, tool calls, tool results and
+compaction checkpoints), and the original transcript lines. [`doc/schema.md`](doc/schema.md)
+describes the tables and has example queries.
 
 ## Documentation
 
@@ -135,9 +114,8 @@ contain secrets.
 
 ## Status
 
-The capture tool works: all commands are built and tested. Capture through hooks was checked
+All commands are built and tested. Capture through hooks was checked
 in real Claude Code and Pi sessions on Windows. The same check in Codex is still to be done.
-Reports are not designed yet.
 
 ## License
 
