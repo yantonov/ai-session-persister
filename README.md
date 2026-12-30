@@ -79,10 +79,10 @@ harness configuration. The database is `~/.ai-session-persister/sessions.sqlite3
 `~/.ai-session-persister/config.toml` or `--db` says otherwise.
 
 To set it up, build it, import what exists, and configure each harness from the output of
-`hook-config`:
+`hook-config`. `make install` copies the binary to `~/.local/bin`:
 
 ```
-cargo install --path .
+make install
 ai-session-persister ingest --provider claude "$HOME/.claude/projects"
 ai-session-persister ingest --provider codex "$HOME/.codex/sessions"
 ai-session-persister ingest --provider pi "$HOME/.pi/agent/sessions"
@@ -123,13 +123,9 @@ Exact report formats are not fixed yet.
 
 ## Development
 
-These have to pass before each commit:
-
-```
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo test
-```
+`make check` has to pass before each commit. It checks formatting, runs clippy and runs all
+tests. `make help` lists the other targets, and [`AGENTS.md`](AGENTS.md) has the rules for
+changes.
 
 Test transcripts in `tests/fixtures/` are written by hand. Never commit real ones: they can
 contain secrets.
