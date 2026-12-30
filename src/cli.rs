@@ -29,11 +29,9 @@ pub enum Command {
         #[arg(required = true, value_name = "PATH")]
         paths: Vec<PathBuf>,
     },
-    /// Print the hook configuration of a harness
-    HookConfig {
-        #[arg(long)]
-        provider: Provider,
-    },
+    /// Print configuration to apply by hand
+    #[command(subcommand)]
+    Config(Config),
     /// List stored sessions, newest first
     List {
         #[arg(long)]
@@ -58,6 +56,15 @@ pub enum Command {
     /// Export or delete old sessions
     #[command(subcommand)]
     Archive(Archive),
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Config {
+    /// Print the hook configuration of a harness
+    Hook {
+        #[arg(long)]
+        provider: Provider,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -136,7 +143,7 @@ mod tests {
             "hook --provider claude",
             "--db x.sqlite3 hook --provider codex",
             "ingest --provider pi a.jsonl dir",
-            "hook-config --provider pi",
+            "config hook --provider pi",
             "list",
             "list --provider codex --limit 10",
             "show --session-id 7f0a6f48",
@@ -157,7 +164,8 @@ mod tests {
             "hook",
             "ingest a.jsonl",
             "ingest --provider claude",
-            "hook-config",
+            "config",
+            "config hook",
             "hook --provider cursor",
             "show",
             "show --session-id=",

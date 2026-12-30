@@ -117,7 +117,7 @@ fn parallel_hooks_on_a_new_database_leave_one_session() {
 fn hook_config_creates_no_files() {
     let app = App::new();
     for provider in ["claude", "codex", "pi"] {
-        let output = app.run(&["hook-config", "--provider", provider]);
+        let output = app.run(&["config", "hook", "--provider", provider]);
         assert_eq!(output.code, 0, "{}", output.stderr);
         assert!(!output.stdout.contains("--db"), "{}", output.stdout);
     }

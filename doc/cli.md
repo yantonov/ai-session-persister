@@ -7,7 +7,7 @@ ai-session-persister [--db <path>] <command>
 
   hook --provider <name>                  read a hook payload on stdin, store the session
   ingest --provider <name> <path>...      import files, or directories recursively
-  hook-config --provider <name>           print the hook configuration to stdout
+  config hook --provider <name>           print the hook configuration to stdout
   list [--provider <name>] [--limit <n>]  list stored sessions, newest first; all providers by default
   show --session-id <id> [--provider <name>] [--json]
                                           print one stored session
@@ -19,7 +19,7 @@ ai-session-persister [--db <path>] <command>
 ```
 
 `<name>` is `claude`, `codex` or `pi`. `--provider` is required for `hook`,
-`ingest` and `hook-config`: every caller knows it, and guessing it from file contents is
+`ingest` and `config hook`: every caller knows it, and guessing it from file contents is
 fragile. In `list` and `show` it is an optional filter. `stats` and
 `archive` cover all providers.
 
@@ -184,16 +184,16 @@ How parallel hooks share the database is in [`concurrency.md`](concurrency.md).
 
 ## Hook configuration per harness
 
-`hook-config` prints the target file and any manual step, then an empty line and the snippet. It never reads or
+`config hook` prints the target file and any manual step, then an empty line and the snippet. It never reads or
 writes harness files.
 
 In the examples below, `<path-prefix-if-binary-is-not-in-path>` is empty when the binary is on
 the `PATH` that the harness sees, which can be shorter than the one in an interactive shell.
-Otherwise it is the absolute directory of the binary, with a trailing `/`. `hook-config`
+Otherwise it is the absolute directory of the binary, with a trailing `/`. `config hook`
 prints the bare binary name, so that its output works when pasted unchanged, and a note on
 when to add the prefix.
 
-It includes `--db` only when `--db` was passed to `hook-config`. Otherwise the hook
+It includes `--db` only when `--db` was passed to `config hook`. Otherwise the hook
 resolves the location at run time, so changing `config.toml` moves all three harnesses
 without touching their configuration.
 
@@ -261,7 +261,7 @@ shown:
 ### Pi
 
 Target: `~/.pi/agent/extensions/ai-session-persister.ts`. Pi uses TypeScript extensions for
-lifecycle events, so `hook-config --provider pi` prints an extension that starts the
+lifecycle events, so `config hook --provider pi` prints an extension that starts the
 binary and writes `{"transcript_path": "..."}` to its stdin.
 
 - Events: `agent_settled` and `session_shutdown`. `agent_end` also fires before retries

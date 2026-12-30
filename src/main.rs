@@ -9,7 +9,7 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
-use cli::{Archive, Cli, Command, Stats};
+use cli::{Archive, Cli, Command, Config, Stats};
 use store::Store;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -49,7 +49,7 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
             let payload = std::io::read_to_string(std::io::stdin())?;
             commands::hook::run(open, provider, &payload, &config::home()?, out)
         }
-        Command::HookConfig { provider } => {
+        Command::Config(Config::Hook { provider }) => {
             commands::hook_config::run(provider, cli.db.as_deref(), out)
         }
         Command::Ingest { provider, paths } => {

@@ -30,7 +30,7 @@ Stack: Rust (edition 2024), plain `cargo`, one crate. SQLite is compiled in thro
    working", so a failure would push the agent into more work.
 2. MUST NOT: commit real transcripts. They can contain secrets, so fixtures in
    `tests/fixtures/` are written by hand.
-3. MUST NOT: write to harness files or transcripts. `hook-config` only prints; the user
+3. MUST NOT: write to harness files or transcripts. `config hook` only prints; the user
    applies it.
 4. MUST: read the transcript inside the capture transaction. Read earlier, an older copy
    can overwrite a newer one.
