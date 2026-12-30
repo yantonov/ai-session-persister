@@ -51,6 +51,11 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
             commands::ingest::run(&mut open()?, provider, &paths, &home, out)
         }
         Command::List { provider, limit } => commands::list::run(&open()?, provider, limit, out),
+        Command::Show {
+            session_id,
+            provider,
+            json,
+        } => commands::show::run(&mut open()?, &session_id, provider, json, out),
         _ => Err("not implemented".into()),
     }
 }

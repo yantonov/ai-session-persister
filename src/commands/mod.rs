@@ -1,5 +1,6 @@
 pub mod ingest;
 pub mod list;
+pub mod show;
 
 use std::io::Write;
 use std::path::Path;
