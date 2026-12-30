@@ -64,6 +64,7 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
             json,
         } => commands::show::run(&mut open()?, &session_id, provider, json, out),
         Command::Stats(Stats::Sessions { per }) => commands::stats::sessions(&open()?, per, out),
+        Command::Stats(Stats::Db) => commands::stats::database(&open()?, out),
         _ => Err("not implemented".into()),
     }
 }

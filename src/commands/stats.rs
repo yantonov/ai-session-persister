@@ -31,6 +31,57 @@ pub fn sessions(store: &Store, period: Period, out: &mut dyn Write) -> Result<()
     write_table(out, &rows, 1)
 }
 
+pub fn database(store: &Store, out: &mut dyn Write) -> Result<()> {
+    let connection = &store.connection;
+    let mut rows = vec![table_row(["table", "rows", "size"])];
+    for table in ["sessions", "records", "events"] {
+        let count: i64 =
+            connection.query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                row.get(0)
+            })?;
+        // The size includes the indexes of the table.
+        let size: i64 = connection.query_row(
+            "SELECT SUM(pgsize) FROM dbstat('main', 1)
+             WHERE name IN (SELECT name FROM sqlite_schema WHERE tbl_name = ?1)",
+            [table],
+            |row| row.get(0),
+        )?;
+        rows.push(table_row([
+            table,
+            &count.to_string(),
+            &megabytes(size as u64),
+        ]));
+    }
+    write_table(out, &rows, 1)?;
+
+    let free: i64 = connection.query_row(
+        "SELECT freelist_count * page_size FROM pragma_freelist_count, pragma_page_size",
+        [],
+        |row| row.get(0),
+    )?;
+    let file = connection.path().unwrap_or_default();
+    writeln!(
+        out,
+        "\ndatabase file  {}, of which {} free",
+        megabytes(file_size(file)),
+        megabytes(free as u64)
+    )?;
+    writeln!(
+        out,
+        "WAL file       {}",
+        megabytes(file_size(&format!("{file}-wal")))
+    )?;
+    Ok(())
+}
+
+fn file_size(path: &str) -> u64 {
+    std::fs::metadata(path).map_or(0, |metadata| metadata.len())
+}
+
+fn megabytes(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / 1e6)
+}
+
 fn table_row<const N: usize>(cells: [&str; N]) -> Vec<String> {
     cells.map(str::to_owned).to_vec()
 }
@@ -151,5 +202,37 @@ mod tests {
             table(&TestStore::new(), Period::Month)[1..],
             ["total 0 0 0 0"]
         );
+    }
+
+    fn number(text: &str) -> f64 {
+        text.parse().unwrap()
+    }
+
+    #[test]
+    fn database_sizes() {
+        let mut store = TestStore::new();
+        for id in ["a", "b"] {
+            let mut session = session(id, "2026-01-01");
+            session.records = vec!["x".repeat(300_000); 3];
+            store.add(Provider::Pi, session);
+        }
+        store
+            .connection
+            .execute_batch("PRAGMA wal_checkpoint(TRUNCATE)")
+            .unwrap();
+        let mut out = Vec::new();
+        database(&store, &mut out).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        let lines: Vec<Vec<&str>> = text
+            .lines()
+            .map(|line| line.split_whitespace().collect())
+            .collect();
+        assert_eq!(lines[1], ["sessions", "2", "0.0", "MB"]);
+        assert_eq!(lines[2][..2], ["records", "6"]);
+        assert_eq!(lines[3], ["events", "0", "0.0", "MB"]);
+        let records = number(lines[2][2]);
+        let file = number(lines[5][2]);
+        assert!(records >= 1.8 && records <= file, "{text}");
+        assert_eq!(lines[6], ["WAL", "file", "0.0", "MB"]);
     }
 }
