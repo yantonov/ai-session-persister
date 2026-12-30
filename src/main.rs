@@ -3,6 +3,7 @@ mod commands;
 mod config;
 mod normalize;
 mod store;
+mod version;
 
 use std::io::{BufWriter, ErrorKind, IsTerminal, Write};
 use std::process::ExitCode;
@@ -75,5 +76,6 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
             let answer = stdin.is_terminal().then(|| stdin.lock());
             commands::archive::delete(&mut open()?, "now", &older_than, answer, out)
         }
+        Command::Version => Ok(writeln!(out, "{}", version::current())?),
     }
 }

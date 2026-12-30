@@ -3,9 +3,11 @@ use std::path::PathBuf;
 use clap::builder::NonEmptyStringValueParser;
 use clap::{Parser, Subcommand, ValueEnum};
 
+use crate::version::VERSION_WITH_COMMIT_HASH;
+
 /// Store Claude Code, Codex and Pi sessions in one normalized SQLite database
 #[derive(Debug, Parser)]
-#[command(version)]
+#[command(version = VERSION_WITH_COMMIT_HASH)]
 pub struct Cli {
     /// Database file; overrides ~/.ai-session-persister/config.toml
     #[arg(long, global = true, value_name = "PATH")]
@@ -56,6 +58,8 @@ pub enum Command {
     /// Export or delete old sessions
     #[command(subcommand)]
     Archive(Archive),
+    /// Print the version and the commit this binary was built from
+    Version,
 }
 
 #[derive(Debug, Subcommand)]
@@ -156,6 +160,7 @@ mod tests {
             "stats db",
             "archive export --older-than 6m --output old.sqlite3",
             "archive delete --older-than 1y",
+            "version",
         ] {
             assert!(parse(line).is_ok(), "{line}");
         }
@@ -176,6 +181,7 @@ mod tests {
             "stats sessions --per decade",
             "archive export --older-than 6m",
             "archive delete",
+            "version extra",
         ] {
             assert!(parse(line).is_err(), "{line}");
         }

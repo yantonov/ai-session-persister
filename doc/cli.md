@@ -17,12 +17,17 @@ ai-session-persister [--db <path>] <command>
   archive export --older-than <age> --output <file>
                                           copy old sessions to a separate database
   archive delete --older-than <age>       delete old sessions, after confirmation
+  version                                 print the version and the commit of this binary
 ```
 
 `<name>` is `claude`, `codex` or `pi`. `--provider` is required for `hook`,
 `ingest` and `config hook`: every caller knows it, and guessing it from file contents is
 fragile. In `list` and `show` it is an optional filter. `stats` and
 `archive` cover all providers.
+
+`version`, `--version` and `-V` print the same line, `ai-session-persister <version> (<hash>)`.
+The hash is the full commit hash at build time, or `unknown` for a build without git.
+Uncommitted changes are not marked.
 
 `list` orders sessions by last activity, `updated_at`, newest first; sessions without it come
 last. `--limit` defaults to 50. It prints metadata only, never messages or tool calls: the

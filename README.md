@@ -73,6 +73,7 @@ ai-session-persister stats sessions [--per <period>]    # count sessions per per
 ai-session-persister stats db                           # row counts and table sizes
 ai-session-persister archive export --older-than <age> --output <file>
 ai-session-persister archive delete --older-than <age>  # asks for confirmation
+ai-session-persister version                            # version and commit of the binary
 ```
 
 `<name>` is `claude`, `codex` or `pi`. `config` only prints to stdout; it never edits

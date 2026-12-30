@@ -10,6 +10,7 @@ fn argument_errors_exit_with_1() {
         &["hook"],
         &["hook", "--provider", "cursor"],
         &["unknown"],
+        &["version", "extra"],
     ] {
         let output = app.run(args);
         assert_eq!(output.code, 1, "{args:?}");
@@ -26,6 +27,43 @@ fn help_and_version_exit_with_0() {
         assert_eq!(output.code, 0, "{args:?}");
         assert_ne!(output.stdout, "", "{args:?}");
     }
+}
+
+#[test]
+fn version_command_shows_the_version_and_the_full_commit_hash() {
+    let output = App::new().run(&["version"]);
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    let prefix = format!("ai-session-persister {} (", env!("CARGO_PKG_VERSION"));
+    let hash = output
+        .stdout
+        .strip_prefix(&prefix)
+        .and_then(|rest| rest.strip_suffix(")\n"))
+        .unwrap_or_else(|| panic!("unexpected version output: {}", output.stdout));
+    assert!(
+        hash == "unknown" || (hash.len() == 40 && hash.chars().all(|c| c.is_ascii_hexdigit())),
+        "neither a commit hash nor the documented fallback: {hash}"
+    );
+}
+
+#[test]
+fn version_flag_matches_the_version_command() {
+    let app = App::new();
+    let expected = app.run(&["version"]).stdout;
+    for flag in ["--version", "-V"] {
+        let output = app.run(&[flag]);
+        assert_eq!(output.code, 0, "{flag}: {}", output.stderr);
+        assert_eq!(output.stdout, expected, "{flag}");
+    }
+}
+
+#[test]
+fn help_mentions_the_version_command() {
+    let help = App::new().run(&["--help"]).stdout;
+    assert!(
+        help.lines()
+            .any(|line| line.trim_start().starts_with("version ")),
+        "{help}"
+    );
 }
 
 #[test]
