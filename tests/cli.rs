@@ -34,3 +34,13 @@ fn unfinished_commands_say_so() {
     assert_eq!(output.code, 1);
     assert_eq!(output.stderr, "error: not implemented\n");
 }
+
+#[test]
+fn malformed_config_file_is_reported() {
+    let app = App::new();
+    std::fs::create_dir(app.path(".ai-session-persister")).unwrap();
+    std::fs::write(app.path(".ai-session-persister/config.toml"), "db =").unwrap();
+    let output = app.run(&["list"]);
+    assert_eq!(output.code, 1);
+    assert!(output.stderr.contains("config.toml"), "{}", output.stderr);
+}

@@ -1,4 +1,5 @@
 mod cli;
+mod config;
 
 use std::process::ExitCode;
 
@@ -26,6 +27,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(_cli: Cli) -> Result<()> {
+fn run(cli: Cli) -> Result<()> {
+    config::database(cli.db, &config::home()?)?;
     Err("not implemented".into())
 }
