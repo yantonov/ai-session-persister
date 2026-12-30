@@ -78,7 +78,7 @@ pub fn parse(transcript: &[u8]) -> Result<Session> {
         }
     }
 
-    let session_id = session_id.ok_or("no sessionId in the transcript")?;
+    let session_id = session_id.ok_or("no sessionId in the transcript; check --provider")?;
     // Subagent files repeat the session id of their parent on every row.
     (session.external_id, session.parent_external_id) = match agent_id {
         Some(agent_id) => (agent_id, Some(session_id)),

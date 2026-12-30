@@ -70,7 +70,8 @@ pub fn parse(transcript: &[u8], index: Option<&str>) -> Result<Session> {
         }
     }
 
-    session.external_id = id.ok_or("no session_meta with an id in the transcript")?;
+    session.external_id =
+        id.ok_or("no session_meta with an id in the transcript; check --provider")?;
     session.title = index
         .and_then(|index| thread_name(index, &session.external_id))
         .or_else(|| first_message.as_deref().and_then(title_from));

@@ -68,6 +68,26 @@ fn a_failing_file_does_not_stop_the_others() {
 }
 
 #[test]
+fn transcript_of_another_provider_is_an_error_that_names_the_argument() {
+    let app = App::new();
+    for (provider, other) in [("claude", "pi"), ("codex", "claude"), ("pi", "codex")] {
+        let transcript = fixture(&format!("{other}/session.jsonl"));
+        let output = app.run(&[
+            "ingest",
+            "--provider",
+            provider,
+            transcript.to_str().unwrap(),
+        ]);
+        assert_eq!(output.code, 1, "{provider}");
+        let lines: Vec<&str> = output.stderr.lines().collect();
+        assert_eq!(lines.len(), 2, "{}", output.stderr);
+        assert!(lines[0].starts_with("error: "), "{}", output.stderr);
+        assert!(lines[0].ends_with("check --provider"), "{}", output.stderr);
+        assert_eq!(lines[1], "error: failed to store 1 transcripts");
+    }
+}
+
+#[test]
 fn codex_transcript_is_ingested() {
     let app = App::new();
     let transcript = fixture("codex/session.jsonl");

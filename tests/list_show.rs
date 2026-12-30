@@ -2,9 +2,50 @@ mod common;
 
 use common::{App, fixture};
 
+fn app_with_empty_database() -> App {
+    let app = App::new();
+    std::fs::create_dir(app.path("empty")).unwrap();
+    let output = app.run(&["ingest", "--provider", "claude", "empty"]);
+    assert_eq!(output.code, 0, "{}", output.stderr);
+    app
+}
+
+#[test]
+fn missing_database_is_reported_and_not_created() {
+    let app = App::new();
+    for command in [
+        &["session", "list"][..],
+        &["session", "show", "--session-id", "a"],
+        &["stats", "sessions"],
+        &["stats", "db"],
+        &[
+            "archive",
+            "export",
+            "--older-than",
+            "1y",
+            "--output",
+            "o.db",
+        ],
+        &["archive", "delete", "--older-than", "1y"],
+    ] {
+        let output = app.run(command);
+        assert_eq!(output.code, 1, "{command:?}");
+        assert!(output.stderr.contains("no such database"), "{command:?}");
+
+        let output = app.run(&[&["--db", "typo/x.db"], command].concat());
+        assert_eq!(output.code, 1, "{command:?}");
+        assert_eq!(output.stdout, "", "{command:?}");
+        assert_eq!(
+            output.stderr, "error: typo/x.db: no such database; hook and ingest create it\n",
+            "{command:?}"
+        );
+    }
+    assert_eq!(std::fs::read_dir(app.dir.path()).unwrap().count(), 0);
+}
+
 #[test]
 fn list_of_an_empty_database() {
-    let output = App::new().run(&["session", "list"]);
+    let output = app_with_empty_database().run(&["session", "list"]);
     assert_eq!(output.code, 0, "{}", output.stderr);
     assert_eq!(output.stdout.lines().count(), 1);
 }
@@ -49,7 +90,7 @@ fn show_prints_the_timeline() {
 
 #[test]
 fn show_of_an_unknown_id_exits_with_1() {
-    let output = App::new().run(&["session", "show", "--session-id", "nope"]);
+    let output = app_with_empty_database().run(&["session", "show", "--session-id", "nope"]);
     assert_eq!(output.code, 1);
     assert_eq!(output.stderr, "error: no session matches nope\n");
 }

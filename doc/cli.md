@@ -48,7 +48,10 @@ everything in full.
 
 `ingest` fills the database with sessions that predate the hooks, and repairs gaps left
 by hooks that failed. Directories are searched for `*.jsonl`. A file that fails is reported
-and the rest are still stored; the exit code is then 1. Running it again is safe. The database is created on first use.
+and the rest are still stored; the exit code is then 1. Running it again is safe.
+
+`hook` and `ingest` create the database on first use. All other commands that read it exit with 1
+when it does not exist, so a mistyped path is not mistaken for an empty database.
 
 ## Statistics
 
@@ -187,7 +190,7 @@ transcript.
 |---|---|---|---|
 | Stored | 0 | `{}` | - |
 | No transcript path, or it is `null` | 0 | `{}` | - |
-| Any failure, including bad arguments | 1 | - | the reason |
+| Any failure, including bad arguments, a payload that is not a JSON object, or a path that is not a string | 1 | - | the reason |
 
 **`hook` must never exit with 2.** On `Stop` and `SubagentStop`, Claude Code and Codex read exit
 code 2 as "do not stop, continue with this reason", so a storage failure would push the

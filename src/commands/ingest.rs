@@ -21,7 +21,7 @@ pub fn run(
             match result {
                 Ok(()) => stored += 1,
                 Err(error) => {
-                    eprintln!("{error}");
+                    eprintln!("error: {error}");
                     failed += 1;
                 }
             }
@@ -30,7 +30,7 @@ pub fn run(
     writeln!(out, "stored {stored} transcripts")?;
     match failed {
         0 => Ok(()),
-        _ => Err(format!("{failed} failed").into()),
+        _ => Err(format!("failed to store {failed} transcripts").into()),
     }
 }
 

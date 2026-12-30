@@ -22,6 +22,18 @@ impl Store {
             .map_err(|error| format!("{}: {error}", path.display()).into())
     }
 
+    /// Opens a database to use what is in it, so a mistyped path is an error, not an empty database.
+    pub fn open_existing(path: &Path) -> Result<Store> {
+        if !path.exists() {
+            return Err(format!(
+                "{}: no such database; hook and ingest create it",
+                path.display()
+            )
+            .into());
+        }
+        Self::open(path)
+    }
+
     fn open_with_timeout(path: &Path, timeout: Duration) -> Result<Store> {
         if let Some(directory) = path.parent() {
             std::fs::create_dir_all(directory)?;

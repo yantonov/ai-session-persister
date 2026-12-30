@@ -78,6 +78,8 @@ fn failures_exit_with_1_and_print_nothing_to_stdout() {
     for (args, input) in [
         (&HOOK[..], "not json"),
         (&HOOK[..], ""),
+        (&HOOK[..], "[]"),
+        (&HOOK[..], r#"{"transcript_path": 5}"#),
         (&HOOK[..], missing_file.as_str()),
         (&["hook"][..], "{}"),
         (&["hook", "--provider", "claude", "--unknown"][..], "{}"),
@@ -86,6 +88,27 @@ fn failures_exit_with_1_and_print_nothing_to_stdout() {
         assert_eq!(output.code, 1, "{args:?} {input}");
         assert_eq!(output.stdout, "", "{args:?} {input}");
         assert_ne!(output.stderr, "", "{args:?} {input}");
+    }
+}
+
+#[test]
+fn unusable_payload_is_explained() {
+    let app = App::new();
+    for (input, reason) in [
+        ("", "no hook payload on stdin"),
+        ("[]", "invalid hook payload: expected a JSON object"),
+        (
+            r#"{"transcript_path": 5}"#,
+            "invalid hook payload: transcript_path must be a string",
+        ),
+        (
+            r#"{"hook_event_name": "SubagentStop", "agent_transcript_path": {}}"#,
+            "invalid hook payload: agent_transcript_path must be a string",
+        ),
+    ] {
+        let output = app.run_with_stdin(&HOOK, input);
+        assert_eq!(output.code, 1, "{input}");
+        assert_eq!(output.stderr, format!("error: {reason}\n"), "{input}");
     }
 }
 

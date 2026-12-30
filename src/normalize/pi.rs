@@ -56,7 +56,8 @@ pub fn parse(transcript: &[u8], connection: &Connection) -> Result<Session> {
         }
     }
 
-    session.external_id = id.ok_or("no session header with an id in the transcript")?;
+    session.external_id =
+        id.ok_or("no session header with an id in the transcript; check --provider")?;
     session.title = session
         .title
         .or_else(|| first_message.as_deref().and_then(title_from));

@@ -44,7 +44,9 @@ fn is_closed_pipe(error: &(dyn std::error::Error + 'static)) -> bool {
 }
 
 fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
-    let open = || Store::open(&config::database(cli.db.clone(), &config::home()?)?);
+    let database = || config::database(cli.db.clone(), &config::home()?);
+    let open = || Store::open(&database()?);
+    let open_existing = || Store::open_existing(&database()?);
     match cli.command {
         Command::Hook { provider } => {
             let payload = std::io::read_to_string(std::io::stdin())?;
@@ -61,22 +63,24 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
             commands::ingest::run(&mut open()?, provider, &paths, &config::home()?, out)
         }
         Command::Session(Session::List { provider, limit }) => {
-            commands::list::run(&open()?, provider, limit, out)
+            commands::list::run(&open_existing()?, provider, limit, out)
         }
         Command::Session(Session::Show {
             session_id,
             provider,
             json,
-        }) => commands::show::run(&mut open()?, &session_id, provider, json, out),
-        Command::Stats(Stats::Sessions { per }) => commands::stats::sessions(&open()?, per, out),
-        Command::Stats(Stats::Db) => commands::stats::database(&open()?, out),
+        }) => commands::show::run(&mut open_existing()?, &session_id, provider, json, out),
+        Command::Stats(Stats::Sessions { per }) => {
+            commands::stats::sessions(&open_existing()?, per, out)
+        }
+        Command::Stats(Stats::Db) => commands::stats::database(&open_existing()?, out),
         Command::Archive(Archive::Export { older_than, output }) => {
-            commands::archive::export(&open()?, "now", &older_than, &output, out)
+            commands::archive::export(&open_existing()?, "now", &older_than, &output, out)
         }
         Command::Archive(Archive::Delete { older_than }) => {
             let stdin = std::io::stdin();
             let answer = stdin.is_terminal().then(|| stdin.lock());
-            commands::archive::delete(&mut open()?, "now", &older_than, answer, out)
+            commands::archive::delete(&mut open_existing()?, "now", &older_than, answer, out)
         }
         Command::Version => Ok(writeln!(out, "{}", version::current())?),
     }
