@@ -1,0 +1,9 @@
+[package]
+name = "ai-session-persister"
+version = "0.1.0"
+edition = "2024"
+description = "Stores Claude Code, Codex and Pi sessions in one normalized SQLite database"
+authors = ["Yury Antonov"]
+license = "Apache-2.0"
+
+[dependencies]
