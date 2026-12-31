@@ -107,7 +107,8 @@ describes the tables and has example queries.
 ## Development
 
 `make check` has to pass before each commit. It checks formatting, runs clippy and runs all
-tests. `make help` lists the other targets, and [`AGENTS.md`](AGENTS.md) has the rules for
+tests. GitHub Actions runs it on Linux and Windows for every push to `master` and every pull
+request. `make help` lists the other targets, and [`AGENTS.md`](AGENTS.md) has the rules for
 changes.
 
 Test transcripts in `tests/fixtures/` are written by hand. Never commit real ones: they can
