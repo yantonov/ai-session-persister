@@ -116,7 +116,7 @@ contain secrets.
 ## Status
 
 All commands are built and tested. Capture through hooks was checked
-in real Claude Code and Pi sessions on Windows. The same check in Codex is still to be done.
+in real Claude Code and Pi sessions on Windows.
 
 ## License
 
