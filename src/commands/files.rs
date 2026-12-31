@@ -35,7 +35,17 @@ pub fn run(
 ) -> Result<()> {
     let transaction = store.connection.transaction()?;
     let key = show::find(&transaction, id, provider)?;
-    let files = files(&transaction, key)?;
+    let mut files = Vec::new();
+    let mut failed = 0;
+    for file in find_files(&transaction, key)? {
+        match file {
+            Ok(file) => files.push(file),
+            Err(error) => {
+                eprintln!("error: {error}");
+                failed += 1;
+            }
+        }
+    }
     if let Some(directory) = output {
         std::fs::create_dir_all(directory)?;
         for file in &files {
@@ -56,10 +66,16 @@ pub fn run(
             cell(file.source),
         ]);
     }
-    write_table(out, &rows, 4)
+    write_table(out, &rows, 4)?;
+    match failed {
+        0 => Ok(()),
+        _ => Err(format!("failed to decode {failed} files").into()),
+    }
 }
 
-fn files(connection: &Connection, session: i64) -> Result<Vec<File>> {
+/// A file that cannot be decoded is one failure among the results, so that the others are still
+/// listed.
+fn find_files(connection: &Connection, session: i64) -> Result<Vec<Result<File>>> {
     let mut statement = connection
         .prepare("SELECT line_no, raw FROM records WHERE session_id = ?1 ORDER BY line_no")?;
     let mut records = statement.query([session])?;
@@ -76,13 +92,15 @@ fn files(connection: &Connection, session: i64) -> Result<Vec<File>> {
                 Some(id) => path_in_call(connection, session, id)?,
                 None => None,
             };
-            files.push(File {
-                name: name(line, index + 1, source.as_deref(), file.media_type),
-                media_type: file.media_type.to_owned(),
-                content: BASE64_STANDARD
-                    .decode(file.base64)
-                    .map_err(|error| format!("line {line}: {error}"))?,
-                source,
+            let name = name(line, index + 1, source.as_deref(), file.media_type);
+            files.push(match BASE64_STANDARD.decode(file.base64) {
+                Ok(content) => Ok(File {
+                    name,
+                    media_type: file.media_type.to_owned(),
+                    content,
+                    source,
+                }),
+                Err(error) => Err(format!("{name}: {error}").into()),
             });
         }
     }
@@ -234,10 +252,11 @@ mod tests {
 
     fn names(rows: &[Value], call_arguments: Value) -> Vec<String> {
         let store = store(rows, call_arguments);
-        files(&store.connection, 1)
+        find_files(&store.connection, 1)
             .unwrap()
             .into_iter()
             .map(|file| {
+                let file = file.unwrap();
                 assert_eq!(file.content, b"abc");
                 file.name
             })
@@ -281,6 +300,30 @@ mod tests {
                 "6-1.png"
             ]
         );
+    }
+
+    #[test]
+    fn a_corrupt_file_does_not_hide_the_others() {
+        let mut corrupt = claude_block("image", "image/png");
+        corrupt["source"]["data"] = json!("@@");
+        let good = claude_block("image", "image/png");
+        let row = json!({"type": "user", "message": {"content": [corrupt, good]}});
+        let directory = tempfile::tempdir().unwrap();
+        let mut out = Vec::new();
+        let result = run(
+            &mut store(&[row], json!({})),
+            "a",
+            None,
+            Some(directory.path()),
+            &mut out,
+        );
+        assert_eq!(result.unwrap_err().to_string(), "failed to decode 1 files");
+        let listed = String::from_utf8(out).unwrap();
+        assert!(listed.contains("1-2.png"), "{listed}");
+        assert!(!listed.contains("1-1.png"), "{listed}");
+        let saved = std::fs::read(directory.path().join("1-2.png")).unwrap();
+        assert_eq!(saved, b"abc");
+        assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
     }
 
     #[test]

@@ -62,6 +62,8 @@ FILE              TYPE       BYTES  SOURCE
   `session show --json`. The extension follows the type.
 - Only files whose content is in the transcript are found, not links to them. Text that a tool
   read or wrote is in `session show`.
+- A file that cannot be decoded is reported and the rest are still listed and saved; the exit
+  code is then 1.
 - Saving again is harmless. If another file has the same name, it is kept and the command exits
   with 1.
 
