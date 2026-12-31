@@ -10,6 +10,7 @@ use crate::normalize::Session;
 const SCHEMA: &str = include_str!("schema.sql");
 const SCHEMA_VERSION: i64 = 1;
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
+const NOT_A_SESSION_DATABASE: &str = "not a session database";
 
 pub struct Store {
     pub connection: Connection,
@@ -31,7 +32,7 @@ impl Store {
             )
             .into());
         }
-        require_schema(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        require_session_tables(path).map_err(|error| format!("{}: {error}", path.display()))?;
         Self::open(path)
     }
 
@@ -42,6 +43,10 @@ impl Store {
         create_private_file(path)?;
         let connection = Connection::open(path)?;
         connection.busy_timeout(timeout)?;
+        // Before the switch to WAL, which would already change a database of another program.
+        if !is_empty(&connection)? && !has_session_tables(&connection)? {
+            return Err(NOT_A_SESSION_DATABASE.into());
+        }
         connection.pragma_update(None, "foreign_keys", true)?;
         use_wal(&connection, timeout)?;
         let mut store = Store { connection };
@@ -192,14 +197,33 @@ fn use_wal(connection: &Connection, timeout: Duration) -> Result<()> {
     }
 }
 
-/// Opening a database for use creates a missing schema, which must not happen to a database of
-/// another program.
-fn require_schema(path: &Path) -> Result<()> {
+/// Opening a database for use creates a missing schema, which must not happen when a command
+/// only uses what is there.
+fn require_session_tables(path: &Path) -> Result<()> {
     let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    match schema_version(&connection)? {
-        0 => Err("not a session database".into()),
-        _ => Ok(()),
+    if has_session_tables(&connection)? {
+        Ok(())
+    } else {
+        Err(NOT_A_SESSION_DATABASE.into())
     }
+}
+
+fn is_empty(connection: &Connection) -> Result<bool> {
+    Ok(
+        connection.query_row("SELECT COUNT(*) = 0 FROM sqlite_schema", [], |row| {
+            row.get(0)
+        })?,
+    )
+}
+
+/// Other programs also use `user_version`, so it does not tell whose database this is.
+fn has_session_tables(connection: &Connection) -> Result<bool> {
+    Ok(connection.query_row(
+        "SELECT COUNT(*) = 3 FROM sqlite_schema
+         WHERE type = 'table' AND name IN ('sessions', 'records', 'events')",
+        [],
+        |row| row.get(0),
+    )?)
 }
 
 fn schema_version(connection: &Connection) -> Result<i64> {

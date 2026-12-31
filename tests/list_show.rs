@@ -45,18 +45,37 @@ fn missing_database_is_reported_and_not_created() {
 
 #[test]
 fn database_of_another_program_is_reported_and_unchanged() {
-    let app = App::new();
-    let path = app.path("other.db");
-    rusqlite::Connection::open(&path)
-        .unwrap()
-        .execute_batch("CREATE TABLE customers(name)")
-        .unwrap();
-    let before = std::fs::read(&path).unwrap();
-    let output = app.run(&["--db", "other.db", "session", "list"]);
-    assert_eq!(output.code, 1);
-    assert_eq!(output.stdout, "");
-    assert_eq!(output.stderr, "error: other.db: not a session database\n");
-    assert!(std::fs::read(&path).unwrap() == before);
+    let transcript = fixture("claude/session.jsonl");
+    let transcript = transcript.to_str().unwrap();
+    let payload = serde_json::json!({"transcript_path": transcript}).to_string();
+    for version in [0, 1] {
+        let app = App::new();
+        let path = app.path("other.db");
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(&format!(
+                "CREATE TABLE customers(name); PRAGMA user_version = {version}"
+            ))
+            .unwrap();
+        let before = std::fs::read(&path).unwrap();
+        for command in [
+            &["session", "list"][..],
+            &["ingest", "--provider", "claude", transcript],
+            &["hook", "--provider", "claude"],
+        ] {
+            let output = app.run_with_stdin(&[&["--db", "other.db"], command].concat(), &payload);
+            assert_eq!(output.code, 1, "{version} {command:?}");
+            assert_eq!(output.stdout, "", "{version} {command:?}");
+            assert_eq!(
+                output.stderr, "error: other.db: not a session database\n",
+                "{version} {command:?}"
+            );
+            assert!(
+                std::fs::read(&path).unwrap() == before,
+                "{version} {command:?}"
+            );
+        }
+    }
 }
 
 #[test]
