@@ -140,31 +140,6 @@ GROUP BY s.provider, s.cwd, t.tool_name
 ORDER BY failures DESC;
 ```
 
-### Images
-
-Claude Code writes the images that a tool returns into the transcript as base64, so they are in
-`records`. The event has only a placeholder such as `[image: image/png]`. Session id, `line_no`
-and `block_no` identify it; `session show --json` prints all three. This query returns the images
-of a session with the path that was read:
-
-```sql
-SELECT e.line_no, e.block_no,
-       json_extract(c.text, '$.file_path') AS file_path,
-       json_extract(r.raw, b.fullkey || '.source.data') AS base64
-FROM sessions s
-JOIN events e ON e.session_id = s.id AND e.kind = 'tool_result'
-JOIN events c ON c.session_id = s.id AND c.kind = 'tool_call'
-             AND c.tool_call_id = e.tool_call_id
-JOIN records r ON r.session_id = s.id AND r.line_no = e.line_no
-JOIN json_each(r.raw, '$.message.content[' || (e.block_no - 1) || '].content') b
-WHERE s.provider = 'claude' AND s.external_id = '<session-id>'
-  AND json_extract(r.raw, b.fullkey || '.type') = 'image'
-ORDER BY e.line_no, e.block_no, b.key;
-```
-
-Add `AND e.line_no = <n> AND e.block_no = <n>` to get one image, and decode `base64` to get the
-file.
-
 ## Retention
 
 A session outlives its transcript. Nothing is deleted when the source file disappears,

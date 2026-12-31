@@ -86,6 +86,18 @@ pub enum Session {
         #[arg(long)]
         json: bool,
     },
+    /// List the images and documents in a stored session, or save them
+    Files {
+        /// Full session id, or a unique prefix of it
+        #[arg(long, value_name = "ID", value_parser = NonEmptyStringValueParser::new())]
+        session_id: String,
+        /// claude, codex or pi, or letters that fit only one of them, such as cl
+        #[arg(long)]
+        provider: Option<Provider>,
+        /// Save the files to this directory
+        #[arg(long, value_name = "DIR")]
+        output: Option<PathBuf>,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -196,6 +208,8 @@ mod tests {
             "session list --provider codex --limit 10",
             "session show --session-id 7f0a6f48",
             "session show --session-id my-run --provider pi --json",
+            "session files --session-id 7f0a6f48",
+            "session files --session-id my-run --provider pi --output dir",
             "stats sessions",
             "stats sessions --per half-year",
             "stats db",
@@ -219,6 +233,7 @@ mod tests {
             "session",
             "session show",
             "session show --session-id=",
+            "session files --output dir",
             "list",
             "show --session-id 7f0a6f48",
             "stats",

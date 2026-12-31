@@ -75,6 +75,17 @@ fn run(cli: Cli, out: &mut dyn Write) -> Result<()> {
             provider,
             json,
         }) => commands::show::run(&mut open_existing()?, &session_id, provider, json, out),
+        Command::Session(Session::Files {
+            session_id,
+            provider,
+            output,
+        }) => commands::files::run(
+            &mut open_existing()?,
+            &session_id,
+            provider,
+            output.as_deref(),
+            out,
+        ),
         Command::Stats(Stats::Sessions { per }) => {
             commands::stats::sessions(&open_existing()?, per, out)
         }

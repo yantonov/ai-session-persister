@@ -14,6 +14,8 @@ ai-session-persister [--db <path>] <command>
                                           list stored sessions, newest first; all providers by default
   session show --session-id <id> [--provider <name>] [--json]
                                           print one stored session
+  session files --session-id <id> [--provider <name>] [--output <dir>]
+                                          list images and documents in a session, or save them
   stats sessions [--per <period>]         count stored sessions per period and provider
   stats db                                print row counts and sizes of all tables
   archive export --older-than <age> --output <file>
@@ -24,7 +26,7 @@ ai-session-persister [--db <path>] <command>
 
 `<name>` is `claude`, `codex` or `pi`. `--provider` is required for `hook`,
 `ingest` and `config hook`: every caller knows it, and guessing it from file contents is
-fragile. In `session list` and `session show` it is an optional filter. `stats` and
+fragile. In the `session` commands it is an optional filter. `stats` and
 `archive` cover all providers.
 
 A provider can be shortened to any letters that occur in its name in the same order, if they fit
@@ -46,6 +48,22 @@ prefix. Pi accepts custom session ids, so one id can exist under two providers. 
 sessions match, `session show` prints them with their providers and exits with 1; it never guesses.
 The default output is a readable timeline with long tool output shortened. `--json` prints
 everything in full.
+
+`session files` lists the images and documents that the messages of a session contain, and with
+`--output` also saves them to that directory. It finds the session like `session show`:
+
+```
+FILE              TYPE       BYTES  SOURCE
+120-1-screen.png  image/png  48213  /work/screen.png
+```
+
+- The name is the transcript line, the number of the file in that line, and the name of the file
+  that the tool read, if there was one. The line is `line_no` in the [schema](schema.md), and in
+  `session show --json`. The extension follows the type.
+- Only files whose content is in the transcript are found, not links to them. Text that a tool
+  read or wrote is in `session show`.
+- Saving again is harmless. If another file has the same name, it is kept and the command exits
+  with 1.
 
 `ingest` fills the database with sessions that predate the hooks, and repairs gaps left
 by hooks that failed. Directories are searched for `*.jsonl`. A file that fails is reported

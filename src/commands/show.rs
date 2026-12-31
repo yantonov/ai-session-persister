@@ -39,7 +39,7 @@ pub fn run(
 }
 
 /// An exact id wins over ids that start with it.
-fn find(connection: &Connection, id: &str, provider: Option<Provider>) -> Result<i64> {
+pub(super) fn find(connection: &Connection, id: &str, provider: Option<Provider>) -> Result<i64> {
     let provider = provider.map(Provider::name);
     for condition in [
         "external_id = ?1",

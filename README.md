@@ -49,6 +49,7 @@ ai-session-persister config location                     # print where config.to
 ai-session-persister config hook --provider <name>       # print the hook configuration
 ai-session-persister session list [--provider <name>] [--limit <n>]  # newest first
 ai-session-persister session show --session-id <id>     # print one session
+ai-session-persister session files --session-id <id> [--output <dir>]  # list or save images
 ai-session-persister stats sessions [--per <period>]    # count sessions per period
 ai-session-persister stats db                           # row counts and table sizes
 ai-session-persister archive export --older-than <age> --output <file>
