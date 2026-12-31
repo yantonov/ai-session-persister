@@ -60,7 +60,7 @@ Records seen in versions 2.1.332 to 2.1.358 that matter for normalization:
 | `type` | Content |
 |---|---|
 | `ai-title` | Session title in `aiTitle`. Repeated through the file. |
-| `attachment` | Injected context, linked by `uuid`/`parentUuid`. |
+| `attachment` | Injected context, linked by `uuid`/`parentUuid`. With `attachment.type` `queued_command`, a message queued during a turn: its text is in `prompt`, and `origin.kind` is `human` for a prompt the user typed. |
 | `api-request-shape` | `shape.system` and `shape.tools`: the system prompt and the tool definitions. |
 | `api-request-blob` | `message` objects sent to the API. Their tool calls and results are also in the transcript. |
 | `cost-state` | Cost, duration and per-model usage totals. |

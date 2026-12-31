@@ -41,6 +41,10 @@ pub fn parse(transcript: &[u8]) -> Result<Session> {
             Some("system") => session.events.extend(
                 text_of(&row["content"]).map(|text| message(&base, "system".into(), Some(text))),
             ),
+            Some("attachment") if is_queued_prompt(&row["attachment"]) => {
+                let text = text_of(&row["attachment"]["prompt"]);
+                session.events.push(message(&base, "user".into(), text));
+            }
             Some("user") if row["isCompactSummary"] == true => session.events.push(Event {
                 kind: Kind::Checkpoint,
                 text: text_of(&row["message"]["content"]),
@@ -88,6 +92,11 @@ pub fn parse(transcript: &[u8]) -> Result<Session> {
         .title
         .or_else(|| first_message.as_deref().and_then(title_from));
     Ok(session)
+}
+
+/// Claude Code also queues messages that no person wrote, such as task notifications.
+fn is_queued_prompt(attachment: &Value) -> bool {
+    attachment["type"] == "queued_command" && attachment["origin"]["kind"] == "human"
 }
 
 fn message(base: &Event, role: String, text: Option<String>) -> Event {
@@ -265,6 +274,28 @@ mod tests {
         injected["isMeta"] = json!(true);
         let session = parse_rows(&[injected, user("Real question")]);
         assert_eq!(session.title.as_deref(), Some("Real question"));
+    }
+
+    #[test]
+    fn prompt_typed_while_the_model_works_is_a_user_message() {
+        let queued = |kind: &str, text: &str| {
+            json!({"type": "attachment", "sessionId": "s", "uuid": "u", "attachment":
+                {"type": "queued_command", "prompt": text, "origin": {"kind": kind}}})
+        };
+        let session = parse_rows(&[
+            user("Start"),
+            queued("human", "Also fix the test"),
+            queued("task-notification", "Task finished"),
+            json!({"type": "attachment", "attachment": {"type": "environment"}}),
+        ]);
+        assert_eq!(session.records.len(), 4);
+        assert_eq!(session.events.len(), 2);
+        let event = &session.events[1];
+        assert_eq!(event.line_no, 2);
+        assert_eq!(event.kind, Kind::Message);
+        assert_eq!(event.role.as_deref(), Some("user"));
+        assert_eq!(event.text.as_deref(), Some("Also fix the test"));
+        assert_eq!(event.native_id.as_deref(), Some("u"));
     }
 
     #[test]

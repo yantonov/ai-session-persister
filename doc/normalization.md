@@ -30,6 +30,9 @@ Details of the events:
   so each new count is such an event.
 - Checkpoints come from `isCompactSummary` messages in Claude Code, `compacted` records in
   Codex, and `compaction` and `branch_summary` entries in Pi.
+- A prompt that the user types while Claude Code is working is an `attachment` record of type
+  `queued_command` with `origin.kind` `human`. It is a `message` with role `user`. Other
+  attachments, such as queued task notifications, have no event.
 - The Claude Code model name `<synthetic>` marks messages that no model wrote. It is ignored.
 
 ## Titles
