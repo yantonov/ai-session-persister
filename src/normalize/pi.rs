@@ -35,7 +35,10 @@ pub fn parse(transcript: &[u8], connection: &Connection) -> Result<Session> {
                 id = string(&row, "id");
                 session.cwd = string(&row, "cwd");
                 if let Some(path) = row["parentSession"].as_str() {
-                    session.parent_external_id = parent_id(connection, path)?;
+                    session.parent_external_id = match parent_id(connection, path)? {
+                        None => stored_parent_id(connection, line)?,
+                        found => found,
+                    };
                 }
             }
             Some("session_info") => session.title = string(&row, "name").or(session.title),
@@ -115,6 +118,20 @@ fn parent_id(connection: &Connection, path: &str) -> Result<Option<String>> {
         )
         .optional()?;
     Ok(stored.or_else(|| id_in_header(&path)))
+}
+
+/// The parent found by an earlier capture. The whole header has to match, because another session
+/// can have the same custom id.
+fn stored_parent_id(connection: &Connection, header: &str) -> Result<Option<String>> {
+    let stored = connection
+        .query_row(
+            "SELECT parent_external_id FROM sessions JOIN records ON session_id = sessions.id
+             WHERE provider = 'pi' AND external_id = ?1 ->> 'id' AND raw = ?1",
+            [header],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(stored.flatten())
 }
 
 fn id_in_header(path: &Path) -> Option<String> {
@@ -210,6 +227,24 @@ mod tests {
             .unwrap();
         let session = parse_with(&store, json!({"parentSession": path}), &[]);
         assert_eq!(session.parent_external_id.as_deref(), Some("stored"));
+    }
+
+    #[test]
+    fn known_parent_is_kept_when_its_path_no_longer_leads_to_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("parent.jsonl");
+        std::fs::write(&path, "{\"type\":\"session\",\"id\":\"in-file\"}\n").unwrap();
+        let header = json!({"parentSession": path});
+        let mut store = TestStore::new();
+        let child = parse_with(&store, header.clone(), &[]);
+        store.add(Provider::Pi, child);
+        std::fs::remove_file(&path).unwrap();
+
+        let child = parse_with(&store, header, &[user("more")]);
+        assert_eq!(child.parent_external_id.as_deref(), Some("in-file"));
+        let same_id_other_parent = json!({"parentSession": directory.path().join("other.jsonl")});
+        let other = parse_with(&store, same_id_other_parent, &[]);
+        assert_eq!(other.parent_external_id, None);
     }
 
     #[test]

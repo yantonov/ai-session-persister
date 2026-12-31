@@ -63,7 +63,8 @@ Subagents and forks are separate sessions, each stored in full as its transcript
 `parent_external_id` only records where they came from.
 
 Pi stores the parent as a file path. The id is looked up in `sessions.source_path` first,
-then read from the header of that file. If neither works, `parent_external_id` is empty.
+then read from the header of that file. If neither works, the parent that an earlier capture of
+the same session found is kept. Otherwise `parent_external_id` is empty.
 
 ## Known limitation
 
