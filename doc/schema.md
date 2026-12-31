@@ -86,9 +86,9 @@ any of them needs no JSON or path parsing.
 ## `records`
 
 Every complete transcript line, unmodified, by 1-based line number. A line is stored even
-when no event is derived from it, so an unknown record type loses nothing, and a better
-normalizer can be applied after the harness has deleted the file. This includes the large
-Claude `api-request*` records, which hold the system prompt and tool definitions.
+when no event is derived from it, so an unknown record type loses nothing.
+This includes the large Claude `api-request*` records, which hold the system prompt and tool
+definitions.
 
 Raw lines are stored once. Events point at their line instead of copying it.
 
