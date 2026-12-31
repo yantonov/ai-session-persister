@@ -33,9 +33,10 @@ Details of the events:
 - A prompt that the user types while Claude Code is working is an `attachment` record of type
   `queued_command` with `origin.kind` `human`. It is a `message` with role `user`. Other
   attachments, such as queued task notifications, have no event.
-- Images and tool references in a Claude Code tool result have a placeholder in `text`, such as
-  `[image: image/png]` or `[tool_reference: Monitor]`. The image itself is in the record;
-  [`session files`](cli.md) saves it.
+- Images and documents in a message or tool result have a placeholder in `text`, such as
+  `[image: image/png]`, and so have Claude Code tool references, such as
+  `[tool_reference: Monitor]`. The file itself is in the record; [`session files`](cli.md) saves
+  it. An image that is only a link has the type `unknown`.
 - The Claude Code model name `<synthetic>` marks messages that no model wrote. It is ignored.
 
 ## Titles
@@ -48,7 +49,7 @@ The first source that has a title wins:
      can appear several times; the last line is current. A missing or unreadable index is
      not an error.
    - Pi: the last `session_info.name`.
-2. The first line of the first user message, cut to 80 characters. For Codex it comes from
+2. The first line of the first user message with text, cut to 80 characters. For Codex it comes from
    the first `event_msg` / `item_completed` record whose item is a `UserMessage`, because
    messages with role `user` can hold context that Codex injected. In Claude Code, messages
    with `isMeta` and compaction summaries are skipped.

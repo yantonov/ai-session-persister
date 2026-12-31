@@ -1,6 +1,9 @@
 use serde_json::Value;
 
-use super::{Event, Kind, Session, complete_lines, json_text, string, text_of, title_from};
+use super::{
+    Event, Kind, Session, complete_lines, json_text, string, text_of, text_with_placeholders,
+    title_from,
+};
 use crate::Result;
 
 /// `index` is the content of `session_index.jsonl`, the only place with thread names.
@@ -87,7 +90,7 @@ fn response_item(
     if kind == "message" {
         let role = string(payload, "role");
         return Some(Event {
-            text: Some(text_of(&payload["content"])?),
+            text: Some(text_with_placeholders(&payload["content"])?),
             model: model
                 .clone()
                 .filter(|_| role.as_deref() == Some("assistant")),
@@ -111,7 +114,8 @@ fn response_item(
     if kind.ends_with("_output") {
         return Some(Event {
             kind: Kind::ToolResult,
-            text: text_of(&payload["output"]).or_else(|| json_text(&payload["tools"])),
+            text: text_with_placeholders(&payload["output"])
+                .or_else(|| json_text(&payload["tools"])),
             ..base
         });
     }
@@ -222,6 +226,25 @@ mod tests {
         assert_eq!(session.events[0].tool_name.as_deref(), Some("web_search"));
         assert_eq!(session.events[0].text.as_deref(), Some(r#"{"query":"x"}"#));
         assert_eq!(session.events[1].text.as_deref(), Some("[]"));
+    }
+
+    #[test]
+    fn images_have_a_placeholder() {
+        let image = json!({"type": "input_image", "image_url": "data:image/png;base64,YWJj"});
+        let link = json!({"type": "input_image", "image_url": "https://example.com/a.png"});
+        let session = parse_rows(&[
+            item(json!({"type": "message", "role": "user", "content": [image]})),
+            item(json!({"type": "function_call_output", "call_id": "c", "output": [image, link]})),
+        ]);
+        let texts: Vec<_> = session
+            .events
+            .iter()
+            .map(|event| event.text.as_deref().unwrap())
+            .collect();
+        assert_eq!(
+            texts,
+            ["[image: image/png]", "[image: image/png]\n[image: unknown]"]
+        );
     }
 
     #[test]

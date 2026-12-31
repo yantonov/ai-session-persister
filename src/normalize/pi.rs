@@ -4,7 +4,10 @@ use std::path::Path;
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value;
 
-use super::{Event, Kind, Session, complete_lines, json_text, string, text_of, title_from};
+use super::{
+    Event, Kind, Session, complete_lines, json_text, string, text_of, text_with_placeholders,
+    title_from,
+};
 use crate::Result;
 
 pub fn parse(transcript: &[u8], connection: &Connection) -> Result<Session> {
@@ -69,7 +72,7 @@ pub fn parse(transcript: &[u8], connection: &Connection) -> Result<Session> {
 
 fn message_events(base: &Event, message: &Value) -> Vec<Event> {
     let content = &message["content"];
-    let text = text_of(content);
+    let text = text_with_placeholders(content);
     if message["role"] == "toolResult" {
         return vec![Event {
             kind: Kind::ToolResult,
@@ -208,6 +211,22 @@ mod tests {
         assert_eq!(result.tool_name.as_deref(), Some("bash"));
         assert!(session.events[1].usage_json.is_some());
         assert_eq!(session.events[5].native_parent_id.as_deref(), Some("e1"));
+    }
+
+    #[test]
+    fn images_have_a_placeholder_and_are_no_title() {
+        let image = json!([{"type": "image", "mimeType": "image/png", "data": "YWJj"}]);
+        let session = parse_rows(&[
+            json!({"type": "message", "message": {"role": "user", "content": image}}),
+            json!({"type": "message", "message":
+                {"role": "toolResult", "toolCallId": "c", "content": image}}),
+            user("What is this?"),
+        ]);
+        assert_eq!(session.events.len(), 3);
+        for event in &session.events[..2] {
+            assert_eq!(event.text.as_deref(), Some("[image: image/png]"));
+        }
+        assert_eq!(session.title.as_deref(), Some("What is this?"));
     }
 
     #[test]

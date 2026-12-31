@@ -112,6 +112,42 @@ fn text_of(content: &Value) -> Option<String> {
     (!texts.is_empty()).then(|| texts.join("\n"))
 }
 
+/// Files and tool references have no text. Without a placeholder, a prompt would be missing from
+/// the events and a tool call would look unfinished.
+fn text_with_placeholders(content: &Value) -> Option<String> {
+    let Some(blocks) = content.as_array() else {
+        return text_of(content);
+    };
+    let texts: Vec<String> = blocks
+        .iter()
+        .filter_map(|block| {
+            let (kind, detail) = match block["type"].as_str()? {
+                "text" | "input_text" | "output_text" => return string(block, "text"),
+                "image" | "input_image" => ("image", media_type(block)),
+                "document" => ("document", media_type(block)),
+                "tool_reference" => ("tool_reference", block["tool_name"].as_str()),
+                _ => return None,
+            };
+            Some(format!("[{kind}: {}]", detail.unwrap_or("unknown")))
+        })
+        .collect();
+    (!texts.is_empty()).then(|| texts.join("\n"))
+}
+
+fn media_type(block: &Value) -> Option<&str> {
+    let in_data_url = || {
+        let (media_type, _) = block["image_url"]
+            .as_str()?
+            .strip_prefix("data:")?
+            .split_once(';')?;
+        Some(media_type)
+    };
+    block["source"]["media_type"]
+        .as_str()
+        .or_else(|| block["mimeType"].as_str())
+        .or_else(in_data_url)
+}
+
 /// Tool arguments: some harnesses store them as a string, others as an object.
 fn json_text(value: &Value) -> Option<String> {
     match value {

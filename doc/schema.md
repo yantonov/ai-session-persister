@@ -108,9 +108,9 @@ The normalized timeline. One line can produce several events; `block_no` orders 
 
 | `kind` | `text` holds |
 |---|---|
-| `message` | the text blocks |
+| `message` | the text blocks, with a placeholder for each image or document |
 | `tool_call` | the arguments, as JSON |
-| `tool_result` | the output |
+| `tool_result` | the output, with the same placeholders |
 | `checkpoint` | the compaction or branch summary |
 
 ## `tool_calls`

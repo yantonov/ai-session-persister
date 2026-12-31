@@ -2,7 +2,10 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
-use super::{Event, Kind, Session, complete_lines, json_text, string, text_of, title_from};
+use super::{
+    Event, Kind, Session, complete_lines, json_text, string, text_of, text_with_placeholders,
+    title_from,
+};
 use crate::Result;
 
 /// The model name Claude Code gives to messages it writes itself, such as API errors.
@@ -42,7 +45,7 @@ pub fn parse(transcript: &[u8]) -> Result<Session> {
                 text_of(&row["content"]).map(|text| message(&base, "system".into(), Some(text))),
             ),
             Some("attachment") if is_queued_prompt(&row["attachment"]) => {
-                let text = text_of(&row["attachment"]["prompt"]);
+                let text = text_with_placeholders(&row["attachment"]["prompt"]);
                 session.events.push(message(&base, "user".into(), text));
             }
             Some("user") if row["isCompactSummary"] == true => session.events.push(Event {
@@ -52,10 +55,10 @@ pub fn parse(transcript: &[u8]) -> Result<Session> {
             }),
             Some("user") => {
                 let content = &row["message"]["content"];
-                let text = text_of(content);
                 if row["isMeta"] != true {
-                    first_message = first_message.or_else(|| text.clone());
+                    first_message = first_message.or_else(|| text_of(content));
                 }
+                let text = text_with_placeholders(content);
                 if text.is_some() {
                     session.events.push(message(&base, "user".into(), text));
                 }
@@ -127,7 +130,7 @@ fn tool_events(base: &Event, content: &Value) -> Vec<Event> {
                 }),
                 Some("tool_result") => Some(Event {
                     kind: Kind::ToolResult,
-                    text: result_text(&block["content"]),
+                    text: text_with_placeholders(&block["content"]),
                     tool_call_id: string(block, "tool_use_id"),
                     is_error: block["is_error"].as_bool(),
                     ..base
@@ -136,27 +139,6 @@ fn tool_events(base: &Event, content: &Value) -> Vec<Event> {
             }
         })
         .collect()
-}
-
-/// Images and tool references have no text. Without a placeholder, the call looks unfinished.
-fn result_text(content: &Value) -> Option<String> {
-    let Some(blocks) = content.as_array() else {
-        return text_of(content);
-    };
-    let texts: Vec<String> = blocks
-        .iter()
-        .filter_map(|block| match block["type"].as_str()? {
-            "text" => string(block, "text"),
-            "image" => Some(placeholder("image", &block["source"]["media_type"])),
-            "tool_reference" => Some(placeholder("tool_reference", &block["tool_name"])),
-            _ => None,
-        })
-        .collect();
-    (!texts.is_empty()).then(|| texts.join("\n"))
-}
-
-fn placeholder(kind: &str, detail: &Value) -> String {
-    format!("[{kind}: {}]", detail.as_str().unwrap_or("unknown"))
 }
 
 #[cfg(test)]
@@ -336,6 +318,37 @@ mod tests {
                 {"content": [{"type": "tool_result", "tool_use_id": "c", "content": content}]}})]);
             assert_eq!(session.events[0].text.as_deref(), expected, "{content}");
         }
+    }
+
+    #[test]
+    fn prompt_with_only_a_file_is_a_message_and_no_title() {
+        let block = |kind: &str, media_type: &str| {
+            json!([{"type": kind, "source":
+                {"type": "base64", "media_type": media_type, "data": "YWJj"}}])
+        };
+        let prompt = |content: Value| json!({"type": "user", "sessionId": "s", "message": {"content": content}});
+        let session = parse_rows(&[
+            prompt(block("image", "image/png")),
+            prompt(block("document", "application/pdf")),
+            json!({"type": "attachment", "attachment": {"type": "queued_command",
+                "prompt": block("image", "image/jpeg"), "origin": {"kind": "human"}}}),
+            user("What is this?"),
+        ]);
+        let texts: Vec<_> = session
+            .events
+            .iter()
+            .map(|event| event.text.as_deref().unwrap())
+            .collect();
+        assert_eq!(
+            texts,
+            [
+                "[image: image/png]",
+                "[document: application/pdf]",
+                "[image: image/jpeg]",
+                "What is this?"
+            ]
+        );
+        assert_eq!(session.title.as_deref(), Some("What is this?"));
     }
 
     #[test]
