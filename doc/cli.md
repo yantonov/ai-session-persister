@@ -49,7 +49,8 @@ everything in full.
 
 `ingest` fills the database with sessions that predate the hooks, and repairs gaps left
 by hooks that failed. Directories are searched for `*.jsonl`. A file that fails is reported
-and the rest are still stored; the exit code is then 1. Running it again is safe.
+and the rest are still stored; the exit code is then 1. Running it again is safe, also
+with older copies of the transcripts: they do not replace newer ones.
 
 `hook` and `ingest` create the database on first use. All other commands that read it exit with 1
 when it does not exist, so a mistyped path is not mistaken for an empty database.

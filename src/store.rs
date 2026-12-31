@@ -64,7 +64,8 @@ impl Store {
         Ok(transaction.commit()?)
     }
 
-    /// Replaces the stored copy of a session with what `read` returns.
+    /// Replaces the stored copy of a session with what `read` returns, unless that is only the
+    /// beginning of the stored copy.
     ///
     /// `read` runs while this process holds the write lock. If it ran earlier, a process that
     /// waited for the lock could overwrite a newer copy with an older one.
@@ -78,12 +79,28 @@ impl Store {
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
         let session = read(&transaction)?;
+        if is_older_copy(&transaction, provider, &session)? {
+            return Ok(());
+        }
         let id = upsert_session(&transaction, provider, source_path, &session)?;
         transaction.execute("DELETE FROM records WHERE session_id = ?1", [id])?;
         insert_records(&transaction, id, &session)?;
         insert_events(&transaction, id, &session)?;
         Ok(transaction.commit()?)
     }
+}
+
+fn is_older_copy(connection: &Connection, provider: Provider, session: &Session) -> Result<bool> {
+    let mut statement = connection.prepare(
+        "SELECT raw FROM records JOIN sessions ON sessions.id = session_id
+         WHERE provider = ?1 AND external_id = ?2 ORDER BY line_no",
+    )?;
+    let stored = statement
+        .query_map(params![provider.name(), session.external_id], |row| {
+            row.get(0)
+        })?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
+    Ok(stored.len() > session.records.len() && stored.starts_with(&session.records))
 }
 
 fn upsert_session(
@@ -388,6 +405,27 @@ mod tests {
         assert_eq!(count(&store.connection, "sessions"), 1);
         assert_eq!(count(&store.connection, "records"), 3);
         assert_eq!(count(&store.connection, "events"), 3);
+    }
+
+    #[test]
+    fn older_copy_of_a_transcript_changes_nothing() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&directory.path().join("db")).unwrap();
+        capture(&mut store, Provider::Claude, &session("a", 3));
+        let newest = all_rows(&store);
+        capture(&mut store, Provider::Claude, &session("a", 1));
+        assert_eq!(all_rows(&store), newest);
+    }
+
+    #[test]
+    fn rewritten_transcript_replaces_a_longer_one() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut store = Store::open(&directory.path().join("db")).unwrap();
+        capture(&mut store, Provider::Claude, &session("a", 3));
+        let mut rewritten = session("a", 2);
+        rewritten.records[1] = "rewritten".into();
+        capture(&mut store, Provider::Claude, &rewritten);
+        assert_eq!(count(&store.connection, "records"), 2);
     }
 
     #[test]

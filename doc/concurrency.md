@@ -27,10 +27,11 @@ Each transcript is stored in one transaction:
 
 1. `BEGIN IMMEDIATE`. This takes the write lock; other writers wait.
 2. Read and parse the transcript.
-3. Insert the session, or update it on `(provider, external_id)`. Its `id` does not change.
-4. Delete the session's records. Its events go with them.
-5. Insert the new records and events.
-6. `COMMIT`.
+3. Stop if the transcript is only the beginning of the stored one: it is an older copy.
+4. Insert the session, or update it on `(provider, external_id)`. Its `id` does not change.
+5. Delete the session's records. Its events go with them.
+6. Insert the new records and events.
+7. `COMMIT`.
 
 **The transcript is read after the lock is taken.** If it were read before, a slow process
 could wait for the lock with an old copy and then overwrite a newer one.
@@ -38,6 +39,10 @@ could wait for the lock with an old copy and then overwrite a newer one.
 **A capture replaces the session.** Storing the same transcript twice gives the same rows,
 so repeated and overlapping hooks are harmless. Line numbers are stable while a transcript
 is only appended to, so event keys are too.
+
+**An older copy changes nothing.** Importing a backup, or a transcript that was cut short, does
+not remove stored lines. A transcript with other content replaces the stored one, also when it
+is shorter.
 
 **`ingest` uses one transaction per file**, so hooks can run between files of a large
 import.
