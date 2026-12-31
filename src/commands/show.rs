@@ -28,7 +28,7 @@ pub fn run(
     )?;
     if as_json {
         let document = json!({"session": session, "events": events});
-        serde_json::to_writer_pretty(&mut *out, &document)?;
+        serde_json::to_writer_pretty(&mut *out, &document).map_err(std::io::Error::from)?;
         return Ok(writeln!(out)?);
     }
     write_header(out, &session)?;
@@ -261,5 +261,25 @@ mod tests {
             serde_json::from_str(&show(&mut store, "a", None, true).unwrap()).unwrap();
         assert_eq!(json["session"]["external_id"], "a");
         assert_eq!(json["events"][2]["text"], output);
+    }
+
+    struct ClosedPipe;
+
+    impl Write for ClosedPipe {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn closed_pipe_is_recognized_in_both_formats() {
+        let mut store = store_with_ids(&[(Provider::Pi, "a")]);
+        for as_json in [false, true] {
+            let error = run(&mut store, "a", None, as_json, &mut ClosedPipe).unwrap_err();
+            assert!(crate::is_closed_pipe(&*error), "json: {as_json}");
+        }
     }
 }
