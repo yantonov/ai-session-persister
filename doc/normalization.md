@@ -33,6 +33,9 @@ Details of the events:
 - A prompt that the user types while Claude Code is working is an `attachment` record of type
   `queued_command` with `origin.kind` `human`. It is a `message` with role `user`. Other
   attachments, such as queued task notifications, have no event.
+- Images and tool references in a Claude Code tool result have a placeholder in `text`, such as
+  `[image: image/png]` or `[tool_reference: Monitor]`. The image itself is in the record; see
+  [how to get it](schema.md#images).
 - The Claude Code model name `<synthetic>` marks messages that no model wrote. It is ignored.
 
 ## Titles

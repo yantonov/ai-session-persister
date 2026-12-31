@@ -127,7 +127,7 @@ fn tool_events(base: &Event, content: &Value) -> Vec<Event> {
                 }),
                 Some("tool_result") => Some(Event {
                     kind: Kind::ToolResult,
-                    text: text_of(&block["content"]),
+                    text: result_text(&block["content"]),
                     tool_call_id: string(block, "tool_use_id"),
                     is_error: block["is_error"].as_bool(),
                     ..base
@@ -136,6 +136,27 @@ fn tool_events(base: &Event, content: &Value) -> Vec<Event> {
             }
         })
         .collect()
+}
+
+/// Images and tool references have no text. Without a placeholder, the call looks unfinished.
+fn result_text(content: &Value) -> Option<String> {
+    let Some(blocks) = content.as_array() else {
+        return text_of(content);
+    };
+    let texts: Vec<String> = blocks
+        .iter()
+        .filter_map(|block| match block["type"].as_str()? {
+            "text" => string(block, "text"),
+            "image" => Some(placeholder("image", &block["source"]["media_type"])),
+            "tool_reference" => Some(placeholder("tool_reference", &block["tool_name"])),
+            _ => None,
+        })
+        .collect();
+    (!texts.is_empty()).then(|| texts.join("\n"))
+}
+
+fn placeholder(kind: &str, detail: &Value) -> String {
+    format!("[{kind}: {}]", detail.as_str().unwrap_or("unknown"))
 }
 
 #[cfg(test)]
@@ -296,6 +317,25 @@ mod tests {
         assert_eq!(event.role.as_deref(), Some("user"));
         assert_eq!(event.text.as_deref(), Some("Also fix the test"));
         assert_eq!(event.native_id.as_deref(), Some("u"));
+    }
+
+    #[test]
+    fn result_blocks_without_text_have_a_placeholder() {
+        let image = json!({"type": "image", "source":
+            {"type": "base64", "media_type": "image/png", "data": "iVBORw0KGgo="}});
+        let tool = json!({"type": "tool_reference", "tool_name": "Monitor"});
+        let text = json!({"type": "text", "text": "caption"});
+        for (content, expected) in [
+            (json!([image]), Some("[image: image/png]")),
+            (json!([text, image]), Some("caption\n[image: image/png]")),
+            (json!([tool]), Some("[tool_reference: Monitor]")),
+            (json!([{"type": "from-the-future"}]), None),
+            (json!("plain"), Some("plain")),
+        ] {
+            let session = parse_rows(&[json!({"type": "user", "sessionId": "s", "message":
+                {"content": [{"type": "tool_result", "tool_use_id": "c", "content": content}]}})]);
+            assert_eq!(session.events[0].text.as_deref(), expected, "{content}");
+        }
     }
 
     #[test]
