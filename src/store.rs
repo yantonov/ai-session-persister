@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use rusqlite::{Connection, ErrorCode, TransactionBehavior, params};
+use rusqlite::{Connection, ErrorCode, OpenFlags, TransactionBehavior, params};
 
 use crate::Result;
 use crate::cli::Provider;
@@ -31,6 +31,7 @@ impl Store {
             )
             .into());
         }
+        require_schema(path).map_err(|error| format!("{}: {error}", path.display()))?;
         Self::open(path)
     }
 
@@ -188,6 +189,16 @@ fn use_wal(connection: &Connection, timeout: Duration) -> Result<()> {
             }
             result => return Ok(result?),
         }
+    }
+}
+
+/// Opening a database for use creates a missing schema, which must not happen to a database of
+/// another program.
+fn require_schema(path: &Path) -> Result<()> {
+    let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    match schema_version(&connection)? {
+        0 => Err("not a session database".into()),
+        _ => Ok(()),
     }
 }
 

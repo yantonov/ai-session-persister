@@ -44,6 +44,22 @@ fn missing_database_is_reported_and_not_created() {
 }
 
 #[test]
+fn database_of_another_program_is_reported_and_unchanged() {
+    let app = App::new();
+    let path = app.path("other.db");
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute_batch("CREATE TABLE customers(name)")
+        .unwrap();
+    let before = std::fs::read(&path).unwrap();
+    let output = app.run(&["--db", "other.db", "session", "list"]);
+    assert_eq!(output.code, 1);
+    assert_eq!(output.stdout, "");
+    assert_eq!(output.stderr, "error: other.db: not a session database\n");
+    assert!(std::fs::read(&path).unwrap() == before);
+}
+
+#[test]
 fn list_of_an_empty_database() {
     let output = app_with_empty_database().run(&["session", "list"]);
     assert_eq!(output.code, 0, "{}", output.stderr);

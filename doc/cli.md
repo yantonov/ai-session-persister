@@ -53,7 +53,8 @@ and the rest are still stored; the exit code is then 1. Running it again is safe
 with older copies of the transcripts: they do not replace newer ones.
 
 `hook` and `ingest` create the database on first use. All other commands that read it exit with 1
-when it does not exist, so a mistyped path is not mistaken for an empty database.
+when it does not exist, so a mistyped path is not mistaken for an empty database. They also exit
+with 1, and change nothing, when the file is an SQLite database without the session schema.
 
 ## Statistics
 
