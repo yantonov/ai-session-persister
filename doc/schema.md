@@ -104,7 +104,7 @@ The normalized timeline. One line can produce several events; `block_no` orders 
 | `usage_json` | token usage as the harness reports it. The fields differ per harness. |
 | `native_id`, `native_parent_id` | the harness's own record id and its parent, needed to follow branches |
 | `tool_call_id` | links a `tool_result` to its `tool_call` |
-| `is_error` | 1 or 0 on a `tool_result`; `NULL` when the harness does not say |
+| `is_error` | 1 or 0 on a `tool_result`; `NULL` when the harness does not say, which is always the case for Codex |
 
 | `kind` | `text` holds |
 |---|---|
@@ -116,7 +116,8 @@ The normalized timeline. One line can produce several events; `block_no` orders 
 ## `tool_calls`
 
 A view with one row per call, joined to its result. A call without a result has not
-finished or was interrupted.
+finished or was interrupted. Codex `web_search` calls are an exception: they have no
+`tool_call_id` and never have a result.
 
 ## Example queries
 
@@ -129,7 +130,8 @@ WHERE provider = 'claude' AND cwd = '<path-to-project>'
 ORDER BY updated_at DESC;
 ```
 
-Tools that fail most, per provider and directory:
+Tools that fail most, per provider and directory. Codex is never in the result, because it does
+not set `is_error`:
 
 ```sql
 SELECT s.provider, s.cwd, t.tool_name, COUNT(*) AS failures
