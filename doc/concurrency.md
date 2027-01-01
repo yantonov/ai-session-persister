@@ -54,8 +54,12 @@ taking the lock. Two first hooks can start at the same moment.
 
 `archive export` copies in one transaction, so the copy is a consistent snapshot.
 
-`archive delete` holds no lock while it waits for the answer. After `yes`, it deletes in one
-`BEGIN IMMEDIATE` transaction with the cutoff it showed. It then runs `VACUUM` and
+`archive delete` counts matching sessions without saving their IDs. It holds no lock while
+it waits for the answer. After `yes`, it starts a `BEGIN IMMEDIATE` transaction and deletes
+every session that matches `updated_at < cutoff` using the original cutoff. Changes committed
+between the count and the transaction can increase or decrease the number deleted.
+
+It then runs `VACUUM` and
 `PRAGMA wal_checkpoint(TRUNCATE)`, which remove the deleted text from the database and the
 WAL file. Hooks wait while `VACUUM` runs.
 

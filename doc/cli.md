@@ -154,12 +154,13 @@ files atomically. Export deletes no sessions and creates no file when no session
 
 ### `archive delete`
 
-Prints what will be deleted, then asks:
+The command shows how many sessions currently match the cutoff and asks for confirmation.
 
 ```
 Database: ~/.ai-session-persister/sessions.sqlite3
 Sessions with no activity since 2026-06-30T10:00:00Z: 42
   claude 12, codex 20, pi 10
+To keep a copy, answer no and run archive export first.
 Delete them permanently? (yes/no):
 ```
 
@@ -168,10 +169,14 @@ Delete them permanently? (yes/no):
   skip the question.
 - When nothing matches, it says so and does not ask.
 - It does not require an earlier export. The output suggests one.
-- The cutoff is fixed before the question. A session that becomes active while the question
-  is open is no longer older than the cutoff, and is kept.
 - Transcripts are not touched. If one still exists, a later hook or `ingest` stores the
   session again.
+
+**The cutoff stays fixed, but the count can change.** After `yes`, the command deletes all
+sessions whose stored `updated_at` is then earlier than the displayed cutoff. For example,
+while the prompt is open, `ingest` can add an old session that will be deleted, and a hook
+can record new activity that will spare a session included in the initial count. The command
+reports how many sessions it actually deleted.
 
 After deleting, it compacts the database. Without that, deleted text stays readable in the
 file. If compaction fails, the command says so and exits with 1; the sessions are already
