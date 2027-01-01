@@ -68,8 +68,9 @@ FILE              TYPE       BYTES  SOURCE
   with 1.
 
 `ingest` fills the database with sessions that predate the hooks, and repairs gaps left
-by hooks that failed. Directories are searched for `*.jsonl`. A file that fails is reported
-and the rest are still stored; the exit code is then 1. Running it again is safe, also
+by hooks that failed. Directories are searched for `*.jsonl`. If a file fails to import or the
+type of a directory entry cannot be determined, `ingest` reports the path and error,
+continues with the remaining entries and exits with 1. Running it again is safe, also
 with older copies of the transcripts: they do not replace newer ones.
 
 `hook` and `ingest` create the database on first use. All other commands that read it exit with 1

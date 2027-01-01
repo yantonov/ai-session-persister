@@ -47,29 +47,41 @@ fn transcripts(path: &Path) -> Vec<Result<PathBuf>> {
         };
     let mut entries: Vec<_> = entries
         .into_iter()
-        .filter_map(|entry| Some((entry.path(), entry.file_type().ok()?)))
+        .map(|entry| (entry.path(), entry.file_type()))
         .collect();
     entries.sort_by(|(left, _), (right, _)| left.cmp(right));
     entries
         .into_iter()
-        .flat_map(|(path, kind)| {
-            if kind.is_dir() {
-                transcripts(&path)
-            } else if path
-                .extension()
-                .is_some_and(|extension| extension == "jsonl")
-            {
-                vec![Ok(path)]
-            } else {
-                vec![]
-            }
-        })
+        .flat_map(|(path, kind)| entry_transcripts(path, kind))
         .collect()
+}
+
+fn entry_transcripts(
+    path: PathBuf,
+    kind: std::io::Result<std::fs::FileType>,
+) -> Vec<Result<PathBuf>> {
+    match kind {
+        Err(error) => vec![Err(format!("{}: {error}", path.display()).into())],
+        Ok(kind) if kind.is_dir() => transcripts(&path),
+        Ok(_) if path.extension().is_some_and(|ext| ext == "jsonl") => vec![Ok(path)],
+        Ok(_) => vec![],
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_type_failure_reports_the_entry_path() {
+        let kind = Err(std::io::Error::other("cannot read file type"));
+        let found = entry_transcripts("in/session.jsonl".into(), kind);
+        assert_eq!(found.len(), 1);
+        assert_eq!(
+            found[0].as_ref().unwrap_err().to_string(),
+            "in/session.jsonl: cannot read file type"
+        );
+    }
 
     #[test]
     fn directories_are_searched_recursively_for_jsonl() {
