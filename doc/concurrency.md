@@ -40,9 +40,10 @@ could wait for the lock with an old copy and then overwrite a newer one.
 so repeated and overlapping hooks are harmless. Line numbers are stable while a transcript
 is only appended to, so event keys are too.
 
-**An older copy changes nothing.** Importing a backup, or a transcript that was cut short, does
-not remove stored lines. A transcript with other content replaces the stored one, also when it
-is shorter.
+**An older copy changes nothing.** A shorter transcript is skipped when its lines match
+the beginning of the stored transcript. The comparison treats LF and CRLF as equivalent
+and leaves raw records unchanged. A shorter transcript with different content replaces
+the stored one.
 
 **`ingest` uses one transaction per file**, so hooks can run between files of a large
 import.

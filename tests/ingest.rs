@@ -42,6 +42,31 @@ fn ingesting_twice_leaves_identical_rows() {
 }
 
 #[test]
+fn older_backup_with_different_line_endings_preserves_the_full_transcript() {
+    let header = r#"{"type":"session","id":"a"}"#;
+    for (original, backup) in [("\n", "\r\n"), ("\r\n", "\n")] {
+        let app = App::new();
+        let path = app.path("session.jsonl");
+        let args = [
+            "--db",
+            "test.db",
+            "ingest",
+            "--provider",
+            "pi",
+            "session.jsonl",
+        ];
+        std::fs::write(&path, format!("{header}{original}{{}}{original}")).unwrap();
+        assert_eq!(app.run(&args).code, 0);
+        let full = rows(&app);
+        assert_eq!(full.len(), 2);
+
+        std::fs::write(&path, format!("{header}{backup}")).unwrap();
+        assert_eq!(app.run(&args).code, 0);
+        assert_eq!(rows(&app), full);
+    }
+}
+
+#[test]
 fn a_failing_file_does_not_stop_the_others() {
     let app = App::new();
     std::fs::create_dir(app.path("in")).unwrap();

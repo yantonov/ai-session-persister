@@ -106,7 +106,15 @@ fn is_older_copy(connection: &Connection, provider: Provider, session: &Session)
             row.get(0)
         })?
         .collect::<rusqlite::Result<Vec<String>>>()?;
-    Ok(stored.len() > session.records.len() && stored.starts_with(&session.records))
+    // Splitting on LF leaves the CR of a CRLF line ending in the raw record.
+    fn content(line: &str) -> &str {
+        line.strip_suffix('\r').unwrap_or(line)
+    }
+    Ok(stored.len() > session.records.len()
+        && stored
+            .iter()
+            .zip(&session.records)
+            .all(|(a, b)| content(a) == content(b)))
 }
 
 fn upsert_session(
