@@ -75,7 +75,7 @@ at most tens of megabytes, so incremental reads are not worth their failure mode
 |---|---|
 | The lock is not free within 10 seconds | exit code 1; the next capture of the session stores everything |
 | The harness kills the hook at its timeout | SQLite rolls back; the previous capture stays intact |
-| The last transcript line is still being written | that line is skipped until the next capture |
+| The last transcript line has no newline | capture it if it is a complete JSON object, otherwise skip it until the next capture |
 
 Codex allows `SessionEnd` hooks at most 3 seconds, which is shorter than the busy timeout.
 A kill there is safe for the reason above.

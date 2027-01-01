@@ -81,11 +81,14 @@ pub fn read(
     }
 }
 
-/// The last line is left out when it has no line break: the harness is still writing it.
+/// Without a newline, only a complete JSON object is safe to capture mid-write.
 fn complete_lines(transcript: &[u8]) -> Vec<String> {
     let text = String::from_utf8_lossy(transcript);
     let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
-    lines.pop();
+    let last = transcript.rsplit(|&byte| byte == b'\n').next().unwrap();
+    if last.is_empty() || !matches!(serde_json::from_slice(last), Ok(Value::Object(_))) {
+        lines.pop();
+    }
     lines
 }
 
@@ -171,7 +174,16 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn unterminated_last_line_is_skipped() {
+    fn final_line_without_a_newline_must_be_a_complete_json_object() {
+        assert_eq!(complete_lines(br#"{"id":1}"#), [r#"{"id":1}"#]);
+        assert_eq!(complete_lines(b"{}\n {\"id\":2} "), ["{}", " {\"id\":2} "]);
+        assert_eq!(complete_lines(b"{}\n{\"id\":"), ["{}"]);
+        assert_eq!(complete_lines(b"{}\n[]"), ["{}"]);
+        assert_eq!(complete_lines(b"{}\n{\"id\":\"\xff\"}"), ["{}"]);
+    }
+
+    #[test]
+    fn terminated_lines_are_kept_verbatim() {
         assert_eq!(complete_lines(b"one\ntwo\nthr"), ["one", "two"]);
         assert_eq!(complete_lines(b"one\n\ntwo\n"), ["one", "", "two"]);
         assert!(complete_lines(b"").is_empty());

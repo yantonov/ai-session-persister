@@ -9,7 +9,8 @@ Common rules:
 
 - Identity comes from the transcript, never from the hook payload.
 - Tool results link to calls by the harness call id, never by position.
-- An unterminated last line is still being written and is skipped until the next capture.
+- Both `hook` and `ingest` keep a final line without a newline only if it parses as a
+  complete JSON object. A later capture picks up a partial line once it is complete.
 - Unknown record types produce a record and no event. They are never an error.
 
 | | Claude Code | Codex | Pi |
