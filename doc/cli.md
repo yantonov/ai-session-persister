@@ -47,7 +47,7 @@ id to `session show`.
 prefix. Pi accepts custom session ids, so one id can exist under two providers. When several
 sessions match, `session show` prints them with their providers and exits with 1; it never guesses.
 The default output is a readable timeline with long tool output shortened. `--json` prints
-everything in full.
+all session metadata and normalized events without truncation. It excludes raw transcript records.
 
 `session files` lists the images and documents that the messages of a session contain, and with
 `--output` also saves them to that directory. It finds the session like `session show`:

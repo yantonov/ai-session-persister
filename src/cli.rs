@@ -82,7 +82,7 @@ pub enum Session {
         /// claude, codex or pi, or letters that fit only one of them, such as cl
         #[arg(long)]
         provider: Option<Provider>,
-        /// Print everything as JSON, without shortening
+        /// Print full session metadata and normalized events as JSON, excluding raw records
         #[arg(long)]
         json: bool,
     },
