@@ -182,8 +182,8 @@ while the prompt is open, `ingest` can add an old session that will be deleted, 
 can record new activity that will spare a session included in the initial count. The command
 reports how many sessions it actually deleted.
 
-After deleting, it compacts the database. Without that, deleted text stays readable in the
-file. If compaction fails, the command says so and exits with 1; the sessions are already
+After deleting, it compacts the database before printing the final count. Without
+compaction, deleted text stays readable in the file. If compaction fails, the command says so and exits with 1; the sessions are already
 deleted.
 
 ## Database location

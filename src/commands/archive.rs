@@ -134,11 +134,10 @@ pub fn delete(
         .transaction_with_behavior(TransactionBehavior::Immediate)?;
     let deleted = transaction.execute("DELETE FROM sessions WHERE updated_at < ?1", [&cutoff])?;
     transaction.commit()?;
+    compact(&store.connection)
+        .map_err(|error| format!("deleted {deleted} sessions, but compacting failed: {error}"))?;
     writeln!(out, "deleted {deleted} sessions")?;
-    out.flush()?;
-    compact(&store.connection).map_err(|error| {
-        format!("the deleted text is still in the database file, compacting failed: {error}").into()
-    })
+    Ok(out.flush()?)
 }
 
 /// Deleted rows stay readable in the database file and its WAL until both are rewritten.
@@ -400,6 +399,24 @@ mod tests {
                 .ends_with("deleted 0 sessions\n")
         );
         assert_eq!(ids(&store), "old at-cutoff new undated");
+    }
+
+    #[test]
+    fn failed_output_after_confirmation_does_not_skip_compaction() {
+        let mut store = store();
+        let prompt = delete_with(&mut store, "1y", "no\n");
+        let mut buffer = vec![0; prompt.strip_suffix("nothing was deleted\n").unwrap().len()];
+        let result = delete(
+            &mut store,
+            NOW,
+            "1y",
+            Some(&b"yes\n"[..]),
+            &mut buffer.as_mut_slice(),
+        );
+        assert!(result.is_err());
+        assert_eq!(ids(&store), "at-cutoff new undated");
+        let wal = format!("{}-wal", store.connection.path().unwrap());
+        assert_eq!(std::fs::metadata(wal).unwrap().len(), 0);
     }
 
     #[test]
