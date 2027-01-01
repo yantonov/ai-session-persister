@@ -6,6 +6,7 @@ One SQLite database holds the sessions of all harnesses: three tables and one vi
 ## Definition
 
 ```sql
+PRAGMA application_id = 0x41495350;
 PRAGMA user_version = 1;
 
 CREATE TABLE sessions (

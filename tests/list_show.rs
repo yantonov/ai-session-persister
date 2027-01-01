@@ -48,13 +48,14 @@ fn database_of_another_program_is_reported_and_unchanged() {
     let transcript = fixture("claude/session.jsonl");
     let transcript = transcript.to_str().unwrap();
     let payload = serde_json::json!({"transcript_path": transcript}).to_string();
-    for version in [0, 1] {
+    for (version, id) in [(0, 0), (1, 0), (1, 123)] {
         let app = App::new();
         let path = app.path("other.db");
         rusqlite::Connection::open(&path)
             .unwrap()
             .execute_batch(&format!(
-                "CREATE TABLE customers(name); PRAGMA user_version = {version}"
+                "CREATE TABLE sessions(x); CREATE TABLE records(x); CREATE TABLE events(x);
+                 PRAGMA user_version = {version}; PRAGMA application_id = {id}"
             ))
             .unwrap();
         let before = std::fs::read(&path).unwrap();

@@ -8,6 +8,7 @@ use crate::cli::Provider;
 use crate::normalize::Session;
 
 const SCHEMA: &str = include_str!("schema.sql");
+const APPLICATION_ID: i64 = 0x41495350; // AISP
 const SCHEMA_VERSION: i64 = 1;
 const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 const NOT_A_SESSION_DATABASE: &str = "not a session database";
@@ -32,7 +33,7 @@ impl Store {
             )
             .into());
         }
-        require_session_tables(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        require_application_id(path).map_err(|error| format!("{}: {error}", path.display()))?;
         Self::open(path)
     }
 
@@ -44,9 +45,14 @@ impl Store {
         let connection = Connection::open(path)?;
         connection.busy_timeout(timeout)?;
         // Before the switch to WAL, which would already change a database of another program.
-        if !is_empty(&connection)? && !has_session_tables(&connection)? {
-            return Err(NOT_A_SESSION_DATABASE.into());
+        // A concurrent first hook can initialize the database between these reads.
+        let snapshot = connection.unchecked_transaction()?;
+        match application_id(&snapshot)? {
+            APPLICATION_ID => {}
+            0 if schema_version(&snapshot)? == 0 && is_empty(&snapshot)? => {}
+            _ => return Err(NOT_A_SESSION_DATABASE.into()),
         }
+        snapshot.commit()?;
         connection.pragma_update(None, "foreign_keys", true)?;
         use_wal(&connection, timeout)?;
         let mut store = Store { connection };
@@ -207,9 +213,9 @@ fn use_wal(connection: &Connection, timeout: Duration) -> Result<()> {
 
 /// Opening a database for use creates a missing schema, which must not happen when a command
 /// only uses what is there.
-fn require_session_tables(path: &Path) -> Result<()> {
+fn require_application_id(path: &Path) -> Result<()> {
     let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-    if has_session_tables(&connection)? {
+    if application_id(&connection)? == APPLICATION_ID {
         Ok(())
     } else {
         Err(NOT_A_SESSION_DATABASE.into())
@@ -224,14 +230,8 @@ fn is_empty(connection: &Connection) -> Result<bool> {
     )
 }
 
-/// Other programs also use `user_version`, so it does not tell whose database this is.
-fn has_session_tables(connection: &Connection) -> Result<bool> {
-    Ok(connection.query_row(
-        "SELECT COUNT(*) = 3 FROM sqlite_schema
-         WHERE type = 'table' AND name IN ('sessions', 'records', 'events')",
-        [],
-        |row| row.get(0),
-    )?)
+fn application_id(connection: &Connection) -> Result<i64> {
+    Ok(connection.pragma_query_value(None, "application_id", |row| row.get(0))?)
 }
 
 fn schema_version(connection: &Connection) -> Result<i64> {
@@ -365,6 +365,7 @@ mod tests {
         let path = directory.path().join("new/sessions.sqlite3");
         for _ in 0..2 {
             let store = Store::open(&path).unwrap();
+            assert_eq!(application_id(&store.connection).unwrap(), APPLICATION_ID);
             assert_eq!(schema_version(&store.connection).unwrap(), 1);
             let names: String = store
                 .connection

@@ -1,3 +1,4 @@
+PRAGMA application_id = 0x41495350;
 PRAGMA user_version = 1;
 
 CREATE TABLE sessions (
