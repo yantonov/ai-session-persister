@@ -1,10 +1,10 @@
 use std::io::{BufRead, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rusqlite::{Connection, TransactionBehavior};
 
 use crate::Result;
-use crate::store::Store;
+use crate::store::{Store, private_file_options};
 
 /// `now` is a time that SQLite understands, such as `now` itself.
 pub fn export(
@@ -14,16 +14,16 @@ pub fn export(
     output: &Path,
     out: &mut dyn Write,
 ) -> Result<()> {
-    if output.exists() {
-        return Err(format!("{} exists already", output.display()).into());
-    }
     let connection = &store.connection;
     let cutoff = cutoff(connection, now, older_than)?;
     if count_by_provider(connection, &cutoff)?.is_empty() {
         return Ok(writeln!(out, "no session is older than {cutoff}")?);
     }
-    drop(Store::open(output)?);
-    let copied = copy(connection, &cutoff, output);
+    let output = reserve_output(connection, output)?;
+    let copied = Store::open(&output).and_then(|store| {
+        drop(store);
+        copy(connection, &cutoff, &output)
+    });
     match copied {
         Ok(count) => Ok(writeln!(
             out,
@@ -36,6 +36,35 @@ pub fn export(
             Err(error)
         }
     }
+}
+
+fn reserve_output(connection: &Connection, path: &Path) -> Result<PathBuf> {
+    if let Some(directory) = path.parent() {
+        std::fs::create_dir_all(directory)?;
+    }
+    let mut options = private_file_options();
+    options.create_new(true);
+    match options.open(path) {
+        Ok(_) => return Ok(path.to_owned()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && !path.is_dir() => {}
+        Err(error) => return Err(format!("{}: {error}", path.display()).into()),
+    }
+    let suffix: String =
+        connection.query_row("SELECT lower(hex(randomblob(16)))", [], |row| row.get(0))?;
+    let mut name = path
+        .file_stem()
+        .ok_or("missing archive file name")?
+        .to_owned();
+    name.push(format!("-{suffix}"));
+    if let Some(extension) = path.extension() {
+        name.push(".");
+        name.push(extension);
+    }
+    let actual = path.with_file_name(name);
+    options
+        .open(&actual)
+        .map_err(|error| format!("{}: {error}", actual.display()))?;
+    Ok(actual)
 }
 
 fn copy(connection: &Connection, cutoff: &str, output: &Path) -> Result<usize> {
@@ -244,7 +273,7 @@ mod tests {
     #[test]
     fn export_copies_old_sessions_only() {
         let directory = tempfile::tempdir().unwrap();
-        let output = directory.path().join("old.sqlite3");
+        let output = directory.path().join("nested/old.sqlite3");
         let store = store();
         let mut out = Vec::new();
         export(&store, NOW, "1y", &output, &mut out).unwrap();
@@ -269,11 +298,24 @@ mod tests {
     }
 
     #[test]
-    fn export_does_not_touch_an_existing_file() {
+    fn export_skips_taken_names_and_reports_the_path_it_used() {
         let directory = tempfile::tempdir().unwrap();
         let output = directory.path().join("mine.txt");
         std::fs::write(&output, "mine").unwrap();
-        assert!(export(&store(), NOW, "1y", &output, &mut Vec::new()).is_err());
+        let mut out = Vec::new();
+        export(&store(), NOW, "1y", &output, &mut out).unwrap();
+        let report = String::from_utf8(out).unwrap();
+        let actual = Path::new(report.trim_end().split_once(" to ").unwrap().1);
+        assert_eq!(actual.parent(), Some(directory.path()));
+        let name = actual.file_name().unwrap().to_str().unwrap();
+        let suffix = name
+            .strip_prefix("mine-")
+            .unwrap()
+            .strip_suffix(".txt")
+            .unwrap();
+        assert_eq!(suffix.len(), 32);
+        assert!(suffix.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        assert_eq!(ids(&Store::open_existing(actual).unwrap()), "old");
         assert_eq!(std::fs::read_to_string(&output).unwrap(), "mine");
     }
 

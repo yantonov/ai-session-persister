@@ -147,8 +147,10 @@ ai-session-persister archive export --older-than 6m --output old-sessions.sqlite
 ai-session-persister --db old-sessions.sqlite3 session list
 ```
 
-Export deletes nothing. It fails if the output file exists, and creates no file when no
-session is old enough.
+Export prints the path it used. If the requested file already exists, export keeps it and
+adds a random suffix before the extension, for example
+`old-sessions-6d3e2b54b1ae4e45ac78467a71cbd9ef.sqlite3`. Concurrent exports reserve their
+files atomically. Export deletes no sessions and creates no file when no session is old enough.
 
 ### `archive delete`
 

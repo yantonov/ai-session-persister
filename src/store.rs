@@ -40,7 +40,7 @@ impl Store {
         if let Some(directory) = path.parent() {
             std::fs::create_dir_all(directory)?;
         }
-        create_private_file(path)?;
+        private_file_options().create(true).open(path)?;
         let connection = Connection::open(path)?;
         connection.busy_timeout(timeout)?;
         // Before the switch to WAL, which would already change a database of another program.
@@ -232,13 +232,12 @@ fn schema_version(connection: &Connection) -> Result<i64> {
 
 /// Sessions can contain secrets, so only the user may read the file. SQLite gives its WAL
 /// file the same mode.
-fn create_private_file(path: &Path) -> Result<()> {
+pub(crate) fn private_file_options() -> std::fs::OpenOptions {
     let mut options = std::fs::OpenOptions::new();
-    options.append(true).create(true);
+    options.append(true);
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    options.open(path)?;
-    Ok(())
+    options
 }
 
 #[cfg(test)]
